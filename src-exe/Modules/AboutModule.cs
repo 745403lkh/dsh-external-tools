@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.IO;
+using System.Diagnostics;
 using System.Windows.Forms;
 
 namespace DshExternalTools.Modules
@@ -45,7 +46,16 @@ namespace DshExternalTools.Modules
             Ui.Label(hero, Program.DisplayVersion + (L.IsEnglish ? " · Portable, single EXE, ready to run" : " · 便携版，单个 EXE，点开即用"), 88, 50, 600, 24, 9F, FontStyle.Regular, Ui.Muted, false);
             Ui.Label(hero, L.IsEnglish ? "No DSH / Node / Electron runtime; standalone, no DSH plugin required." : "不加载 DSH / Node / Electron；独立运行，不依赖 DSH 插件。", 88, 76, 760, 22, 9F, FontStyle.Regular, Ui.SecondaryInk, false);
 
-            Panel body = Ui.Card(root, 0, 116, 900, 360);
+            Panel links = Ui.Card(root, 0, 116, 900, 58);
+            links.Padding = new Padding(16, 10, 16, 8);
+            LinkLabel project = MakeLink(links, "项目: https://github.com/745403lkh/dsh-external-tools", 18, 8, "https://github.com/745403lkh/dsh-external-tools");
+            LinkLabel author = MakeLink(links, "作者: https://github.com/745403lkh", 18, 30, "https://github.com/745403lkh");
+            LinkLabel license = MakeLink(links, "MIT License", 520, 8, "https://github.com/745403lkh/dsh-external-tools/blob/main/LICENSE");
+            project.Tag = "project";
+            author.Tag = "author";
+            license.Tag = "license";
+
+            Panel body = Ui.Card(root, 0, 184, 900, 300);
             body.Padding = new Padding(16);
             text = Ui.ReadOnlyText(body, false);
             text.Dock = DockStyle.Fill;
@@ -56,10 +66,31 @@ namespace DshExternalTools.Modules
             {
                 int width = Math.Max(620, root.ClientSize.Width - 4);
                 hero.Width = width;
+                links.Width = width;
                 body.Width = width;
-                body.Height = Math.Max(260, root.ClientSize.Height - 124);
+                body.Height = Math.Max(260, root.ClientSize.Height - 192);
             };
             return root;
+        }
+
+        private static LinkLabel MakeLink(Control parent, string caption, int left, int top, string url)
+        {
+            LinkLabel link = new LinkLabel();
+            link.AutoSize = true;
+            link.Left = left;
+            link.Top = top;
+            link.Text = caption;
+            link.Font = new Font(Ui.FontFamily, 9F);
+            link.LinkColor = Ui.Accent;
+            link.ActiveLinkColor = Ui.Accent;
+            link.LinkBehavior = LinkBehavior.HoverUnderline;
+            link.LinkClicked += delegate
+            {
+                try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+                catch { }
+            };
+            parent.Controls.Add(link);
+            return link;
         }
 
         public override void Refresh(MainForm host)
@@ -82,7 +113,15 @@ namespace DshExternalTools.Modules
                     "Protected plugins (cannot be disabled):",
                     "  " + string.Join(", ", ManifestStore.ProtectedNames),
                     "",
-                    "License: MIT. Log analysis is offline rule matching; no data is uploaded."
+                    "License: MIT. Log analysis is offline rule matching; no data is uploaded.",
+                    "",
+                    "Links:",
+                    "  Project: https://github.com/745403lkh/dsh-external-tools",
+                    "  Author: https://github.com/745403lkh",
+                    "  License: https://github.com/745403lkh/dsh-external-tools/blob/main/LICENSE",
+                    "",
+                    "UI: WPF and .NET are provided by Microsoft under the MIT License; this project is not affiliated with or endorsed by Microsoft.",
+                    "Self-contained builds include the .NET runtime; keep dotnet-LICENSE.txt and dotnet-ThirdPartyNotices.txt when redistributing."
                 }
                 : new string[]
                 {
@@ -100,7 +139,15 @@ namespace DshExternalTools.Modules
                     "受保护插件（不能禁用）:",
                     "  " + string.Join(", ", ManifestStore.ProtectedNames),
                     "",
-                    "许可: MIT。日志分析是离线规则匹配，不会上传任何数据。"
+                    "许可: MIT。日志分析是离线规则匹配，不会上传任何数据。",
+                    "",
+                    "链接:",
+                    "  项目: https://github.com/745403lkh/dsh-external-tools",
+                    "  作者: https://github.com/745403lkh",
+                    "  许可证: https://github.com/745403lkh/dsh-external-tools/blob/main/LICENSE",
+                    "",
+                    "界面基于 WPF 与 .NET 构建；WPF 和 .NET 由 Microsoft 以 MIT 许可证提供，本项目与 Microsoft 无隶属或官方背书关系。",
+                    "自包含发布包含 .NET 运行时；分发时请保留 dotnet-LICENSE.txt 与 dotnet-ThirdPartyNotices.txt。"
                 });
         }
     }

@@ -1,4 +1,4 @@
-﻿# Windows build outputs
+# Windows build outputs
 src-exe/*.exe
 src-exe/*.pdb
 src-exe/obj/
@@ -19,3 +19,9 @@ wpf-shell/bin/
 wpf-shell/obj/
 wpf-shell/publish/
 wpf-shell/extract/
+
+bin/
+obj/
+publish/
+extract/
+/dsh-external-tools.exe

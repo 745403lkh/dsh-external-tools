@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -201,7 +201,7 @@ namespace DshExternalTools.Modules
                 string display = string.IsNullOrEmpty(bundle.DisplayName) ? bundle.Name : bundle.DisplayName;
                 string haystack = (bundle.Name + " " + display + " " + (bundle.Description ?? "")).ToLowerInvariant();
                 if (needle != "" && haystack.IndexOf(needle, StringComparison.Ordinal) < 0) continue;
-                ListViewItem item = new ListViewItem(bundle.Enabled ? L.T("启用") : L.T("禁用"));
+                ListViewItem item = new ListViewItem(bundle.Enabled ? (L.IsEnglish ? "Enabled" : L.T("启用")) : (L.IsEnglish ? "Disabled" : L.T("禁用")));
                 item.SubItems.Add(display);
                 item.SubItems.Add(bundle.Version);
                 item.SubItems.Add(Notes(bundle));
