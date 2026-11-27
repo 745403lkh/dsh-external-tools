@@ -1,0 +1,52 @@
+using System;
+using System.IO;
+using System.Windows;
+using DshExternalTools;
+
+namespace WpfShell
+{
+    public partial class App : Application
+    {
+        protected override void OnStartup(StartupEventArgs e)
+        {
+            base.OnStartup(e);
+            ApplyLanguageDictionary();
+
+            try
+            {
+                MainWindow window = new MainWindow();
+                MainWindow = window;
+                window.Show();
+            }
+            catch (Exception error)
+            {
+                try
+                {
+                    File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "wpf-startup-error.txt"), error.ToString());
+                }
+                catch
+                {
+                }
+                MessageBox.Show(error.ToString(), "WPF 启动失败", MessageBoxButton.OK, MessageBoxImage.Error);
+                Shutdown(1);
+            }
+        }
+
+        public static void ApplyLanguageDictionary()
+        {
+            ResourceDictionary language = new ResourceDictionary();
+            language.Source = new Uri(L.IsEnglish ? "Strings.en.xaml" : "Strings.zh.xaml", UriKind.Relative);
+
+            ResourceDictionary resources = Current.Resources;
+            for (int index = resources.MergedDictionaries.Count - 1; index >= 0; index--)
+            {
+                ResourceDictionary item = resources.MergedDictionaries[index];
+                if (item.Source != null && item.Source.OriginalString.IndexOf("Strings.", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    resources.MergedDictionaries.RemoveAt(index);
+                }
+            }
+            resources.MergedDictionaries.Add(language);
+        }
+    }
+}

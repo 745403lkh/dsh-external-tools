@@ -14,3 +14,8 @@ node_modules/
 Thumbs.db
 Desktop.ini
 .vs/
+
+wpf-shell/bin/
+wpf-shell/obj/
+wpf-shell/publish/
+wpf-shell/extract/
