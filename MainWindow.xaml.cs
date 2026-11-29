@@ -1,28 +1,22 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using DshExternalTools;
-using DshExternalTools.Modules;
 
 namespace WpfShell
 {
     public partial class MainWindow : Window
     {
         private MainForm controller;
-        private readonly Dictionary<string, ToolModule> modules = new Dictionary<string, ToolModule>();
         private string activeId = "home";
 
         public MainWindow()
         {
             InitializeComponent();
-
             MainForm.SuppressStartupDialogs = true;
             controller = new MainForm();
-            BuildModuleMap();
-
             UpdateLanguageButton();
 
             Loaded += delegate
@@ -39,23 +33,8 @@ namespace WpfShell
             double width = Math.Max(720, ActualWidth - 220 - 48);
             HomeView.Width = width;
             ModuleView.Width = width;
-            if (AboutView != null) AboutView.Width = width;
             if (StatsGrid != null) StatsGrid.Width = width;
             if (ToolsGrid != null) ToolsGrid.Width = width;
-        }
-
-        private void BuildModuleMap()
-        {
-            modules.Clear();
-            modules["plugin"] = new PluginModule();
-            modules["safety"] = new SafetyModule();
-            modules["backup"] = new BackupModule();
-            modules["web"] = new WebModule();
-            modules["diagnose"] = new DiagnoseModule();
-            modules["log"] = new LogModule();
-            modules["repair"] = new RepairModule();
-            modules["install"] = new ReinstallModule();
-            modules["about"] = new AboutModule();
         }
 
         private string S(string key)
@@ -124,9 +103,8 @@ namespace WpfShell
 
         private void ShowHome()
         {
-            ModuleHost.Child = null;
+            PageHost.Content = null;
             ModuleView.Visibility = Visibility.Collapsed;
-            AboutView.Visibility = Visibility.Collapsed;
             HomeView.Visibility = Visibility.Visible;
             controller.ShowHome();
             SetActive("home");
@@ -135,31 +113,14 @@ namespace WpfShell
 
         private void OpenModule(string id)
         {
-            ToolModule module;
-            if (!modules.TryGetValue(id, out module)) return;
-
             try
             {
-                ModuleHost.Child = null;
-                controller.ShowModule(module);
-
-                FieldInfo field = typeof(MainForm).GetField("moduleContent", BindingFlags.Instance | BindingFlags.NonPublic);
-                System.Windows.Forms.Panel content = field == null ? null : field.GetValue(controller) as System.Windows.Forms.Panel;
-                if (content == null || content.Controls.Count == 0)
-                {
-                    MessageBox.Show(this, "Module returned no view.", "DSH External Tools", MessageBoxButton.OK, MessageBoxImage.Warning);
-                    return;
-                }
-
-                System.Windows.Forms.Control view = content.Controls[0];
-                content.Controls.Remove(view);
-                view.Dock = System.Windows.Forms.DockStyle.Fill;
-                ModuleHost.Child = view;
-
-                ModuleTitle.Text = L.T(module.Title);
-                ModuleDescription.Text = L.T(module.Description);
+                string title;
+                string description;
+                PageHost.Content = PageFactory.Create(id, controller, delegate { OpenModule(id); }, out title, out description);
+                ModuleTitle.Text = title;
+                ModuleDescription.Text = description;
                 HomeView.Visibility = Visibility.Collapsed;
-                AboutView.Visibility = Visibility.Collapsed;
                 ModuleView.Visibility = Visibility.Visible;
                 SetActive(id);
             }
@@ -184,6 +145,15 @@ namespace WpfShell
             if (!string.IsNullOrEmpty(id)) OpenModule(id);
         }
 
+        private void Link_RequestNavigate(object sender, System.Windows.Navigation.RequestNavigateEventArgs e)
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
+            }
+            catch { }
+            e.Handled = true;
+        }
         private void Back_Click(object sender, RoutedEventArgs e)
         {
             ShowHome();
@@ -192,31 +162,6 @@ namespace WpfShell
         private void About_Click(object sender, RoutedEventArgs e)
         {
             OpenModule("about");
-        }
-
-        private void ShowAbout()
-        {
-            ModuleHost.Child = null;
-            ModuleView.Visibility = Visibility.Collapsed;
-            HomeView.Visibility = Visibility.Collapsed;
-            AboutView.Visibility = Visibility.Visible;
-            controller.ShowHome();
-            SetActive("about");
-        }
-
-        private void Link_RequestNavigate(object sender, System.Windows.Navigation.RequestNavigateEventArgs e)
-        {
-            try
-            {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e.Uri.AbsoluteUri)
-                {
-                    UseShellExecute = true
-                });
-            }
-            catch
-            {
-            }
-            e.Handled = true;
         }
 
         private void UpdateLanguageButton()
@@ -237,24 +182,19 @@ namespace WpfShell
             ReloadForLanguage();
             UpdateLanguageButton();
         }
+
         private void ReloadForLanguage()
         {
             string current = activeId;
-            ModuleHost.Child = null;
+            PageHost.Content = null;
             controller = new MainForm();
-            BuildModuleMap();
-
+            FitContent();
             if (string.IsNullOrEmpty(current) || current == "home")
             {
                 HomeView.Visibility = Visibility.Visible;
                 ModuleView.Visibility = Visibility.Collapsed;
-                AboutView.Visibility = Visibility.Collapsed;
                 SetActive("home");
                 RefreshHome();
-            }
-            else if (current == "about")
-            {
-                OpenModule("about");
             }
             else
             {

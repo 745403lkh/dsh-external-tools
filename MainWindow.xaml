@@ -1,7 +1,6 @@
 <Window x:Class="WpfShell.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:wf="clr-namespace:System.Windows.Forms.Integration;assembly=WindowsFormsIntegration"
         Title="{DynamicResource AppTitle}"
         Icon="app.ico"
         Width="1100" Height="680"
@@ -134,7 +133,7 @@
                     </StackPanel>
                 </Grid>
                 <Border Grid.Row="1" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="10" Padding="12">
-                    <wf:WindowsFormsHost x:Name="ModuleHost" />
+                    <ContentControl x:Name="PageHost" />
                 </Border>
             </Grid>
 
