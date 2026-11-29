@@ -1,6 +1,6 @@
 # dsh-external-tools：DSH 外部工具 / DSH External Tools
 
-**当前开发线：1.0.1 beta5（WPF 原生 UI，仓库根目录）**  
+**当前开发线：1.0.1 beta6（WPF 原生 UI，仓库根目录）**  
 首个正式版：1.0.0（`package.json` 中为 `1.0.0`；1.0.0 的代码与 Release 保留在历史中）
 
 DSH 的**独立急救/调试台**。单个便携 EXE，不加载 DSH、Node 或 Electron；DSH 崩溃、卡死、插件导致启动失败时，用它诊断配置和日志、进入安全模式、恢复备份、结束卡死进程、修依赖。

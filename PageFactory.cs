@@ -89,89 +89,259 @@ namespace WpfShell
             return new StackPanel { Margin = new Thickness(0) };
         }
 
+        private class PluginRow
+        {
+            public BundleInfo Bundle;
+            public string Status { get { return Bundle.Enabled ? T("启用", "Enabled") : T("禁用", "Disabled"); } }
+            public string Name { get { return string.IsNullOrEmpty(Bundle.DisplayName) ? Bundle.Name : Bundle.DisplayName; } }
+            public string Version { get { return Bundle.Version ?? ""; } }
+            public string Notes { get { return PluginNotes(Bundle); } }
+        }
+
+        private static string PluginNotes(BundleInfo bundle)
+        {
+            List<string> notes = new List<string>();
+            if (bundle.Self) notes.Add(T("本工具", "this tool"));
+            if (bundle.Protected) notes.Add(T("受保护", "protected"));
+            notes.Add(bundle.Official ? T("官方", "official") : T("第三方", "third-party"));
+            if (bundle.Builtin) notes.Add(T("内置", "built-in"));
+            else if (!bundle.Installed) notes.Add(T("未安装", "not installed"));
+            else notes.Add(T("已安装", "installed"));
+            return string.Join(" / ", notes.ToArray());
+        }
+
         private static FrameworkElement PluginPage(MainForm controller, Action refresh)
         {
             StackPanel page = Page();
             controller.RefreshState();
             ProfileSnapshot snapshot = controller.Snapshot;
-
-            StackPanel toolbar = new StackPanel { Orientation = Orientation.Horizontal };
-            TextBox filter = new TextBox { Width = 260, Height = 30, Margin = new Thickness(0, 0, 8, 0), VerticalContentAlignment = VerticalAlignment.Center };
-            toolbar.Children.Add(filter);
-            toolbar.Children.Add(Btn(T("刷新", "Refresh"), delegate { refresh(); }));
-            page.Children.Add(toolbar);
-
-            StackPanel rows = new StackPanel();
-            if (snapshot == null || snapshot.Bundles == null)
+            List<PluginRow> all = new List<PluginRow>();
+            if (snapshot != null && snapshot.Bundles != null)
             {
-                rows.Children.Add(Hint(T("没有找到 profile。", "No profile found.")));
+                foreach (BundleInfo bundle in snapshot.Bundles) all.Add(new PluginRow { Bundle = bundle });
             }
-            else
-            {
-                foreach (BundleInfo bundle in snapshot.Bundles)
-                {
-                    Border row = new Border { BorderBrush = Line, BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(0, 8, 0, 8), Background = Brushes.White };
-                    Grid grid = new Grid();
-                    grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(72) });
-                    grid.ColumnDefinitions.Add(new ColumnDefinition());
-                    grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
-                    grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
 
-                    TextBlock status = new TextBlock { Text = bundle.Enabled ? T("启用", "Enabled") : T("禁用", "Disabled"), Foreground = bundle.Enabled ? Success : Muted, VerticalAlignment = VerticalAlignment.Center };
-                    TextBlock name = new TextBlock { Text = bundle.Name, FontWeight = FontWeights.SemiBold, Foreground = Ink, VerticalAlignment = VerticalAlignment.Center };
-                    TextBlock version = new TextBlock { Text = bundle.Version ?? "", Foreground = Muted, VerticalAlignment = VerticalAlignment.Center };
-                    StackPanel actions = new StackPanel { Orientation = Orientation.Horizontal };
-                    bool captured = bundle.Enabled;
-                    actions.Children.Add(Btn(captured ? T("禁用", "Disable") : T("启用", "Enable"), delegate
-                    {
-                        try
-                        {
-                            if (!controller.AllowWrite()) return;
-                            controller.SetBundle(bundle.Name, !captured);
-                            refresh();
-                        }
-                        catch (Exception error) { MessageBox.Show(error.Message); }
-                    }));
-                    actions.Children.Add(Btn(T("详情", "Details"), delegate
-                    {
-                        MessageBox.Show(
-                            (L.IsEnglish ? "Plugin: " : "插件：") + bundle.Name + "\n" +
-                            (L.IsEnglish ? "Version: " : "版本：") + (bundle.Version ?? "-") + "\n" +
-                            (L.IsEnglish ? "Status: " : "状态：") + (bundle.Enabled ? T("启用", "enabled") : T("禁用", "disabled")),
-                            T("插件详情", "Plugin details"));
-                    }));
-                    grid.Children.Add(status); Grid.SetColumn(status, 0);
-                    grid.Children.Add(name); Grid.SetColumn(name, 1);
-                    grid.Children.Add(version); Grid.SetColumn(version, 2);
-                    grid.Children.Add(actions); Grid.SetColumn(actions, 3);
-                    row.Child = grid;
-                    rows.Children.Add(row);
-                }
-            }
-            filter.TextChanged += delegate
+            DataGrid grid = null;
+            StackPanel top = new StackPanel();
+            TextBlock summary = new TextBlock { Text = "", FontSize = 11, Foreground = Muted, Margin = new Thickness(0, 0, 0, 8) };
+            StackPanel actions = new StackPanel { Orientation = Orientation.Horizontal };
+            TextBox filter = new TextBox { Width = 240, Height = 30, Margin = new Thickness(0, 0, 8, 8), VerticalContentAlignment = VerticalAlignment.Center };
+            actions.Children.Add(filter);
+            actions.Children.Add(Btn(T("刷新", "Refresh"), delegate { refresh(); }));
+            actions.Children.Add(Btn(T("启用选中", "Enable selected"), delegate { ToggleRows(controller, grid, true, refresh); }));
+            actions.Children.Add(Btn(T("禁用选中", "Disable selected"), delegate { ToggleRows(controller, grid, false, refresh); }));
+            actions.Children.Add(Btn(T("详情", "Details"), delegate { ShowSelectedDetails(grid); }));
+            actions.Children.Add(Btn(T("打开目录", "Open folder"), delegate { OpenSelectedFolder(grid); }));
+            actions.Children.Add(Btn(T("更新插件", "Update"), delegate { UpdateSelected(controller, grid, refresh); }));
+            actions.Children.Add(Btn(T("打开 profile", "Open profile"), delegate { if (controller.Store != null) controller.OpenFolder(controller.Store.ProfileDir); }));
+            top.Children.Add(actions);
+
+            StackPanel self = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 8) };
+            bool selfEnabled = snapshot != null && snapshot.Enabled;
+            self.Children.Add(new TextBlock { Text = T("本工具插件：", "This tool bundle: ") + (selfEnabled ? T("已启用", "enabled") : T("未启用", "not enabled")), Foreground = Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
+            self.Children.Add(Btn(T("启用本工具", "Enable this tool"), delegate { SetSelf(controller, true, refresh); }, !selfEnabled));
+            self.Children.Add(Btn(T("禁用本工具", "Disable this tool"), delegate { SetSelf(controller, false, refresh); }, selfEnabled));
+            top.Children.Add(self);
+            top.Children.Add(summary);
+
+            grid = new DataGrid
+            {
+                AutoGenerateColumns = false,
+                IsReadOnly = true,
+                CanUserAddRows = false,
+                SelectionMode = DataGridSelectionMode.Extended,
+                SelectionUnit = DataGridSelectionUnit.FullRow,
+                HeadersVisibility = DataGridHeadersVisibility.Column,
+                GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
+                RowHeight = 28,
+                Height = 430,
+                Background = Brushes.White,
+                BorderBrush = Line,
+                BorderThickness = new Thickness(1),
+                CanUserResizeRows = false
+            };
+            grid.Columns.Add(new DataGridTextColumn { Header = T("状态", "Status"), Binding = new System.Windows.Data.Binding("Status"), Width = 72 });
+            grid.Columns.Add(new DataGridTextColumn { Header = T("插件", "Plugin"), Binding = new System.Windows.Data.Binding("Name"), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+            grid.Columns.Add(new DataGridTextColumn { Header = T("版本", "Version"), Binding = new System.Windows.Data.Binding("Version"), Width = 110 });
+            grid.Columns.Add(new DataGridTextColumn { Header = T("备注", "Notes"), Binding = new System.Windows.Data.Binding("Notes"), Width = 260 });
+            grid.MouseDoubleClick += delegate { if (grid.SelectedItem != null) ToggleRows(controller, grid, !((PluginRow)grid.SelectedItem).Bundle.Enabled, refresh); };
+            page.Children.Add(Card(top));
+            page.Children.Add(Card(grid));
+
+            Action applyFilter = delegate
             {
                 string term = filter.Text.Trim();
-                foreach (UIElement child in rows.Children)
+                List<PluginRow> visible = new List<PluginRow>();
+                foreach (PluginRow row in all)
                 {
-                    Border border = child as Border;
-                    if (border == null) continue;
-                    bool visible = string.IsNullOrEmpty(term) || (border.Child as Grid) == null;
-                    if (!visible)
-                    {
-                        Grid g = (Grid)border.Child;
-                        foreach (UIElement item in g.Children)
-                        {
-                            TextBlock block = item as TextBlock;
-                            if (block != null && block.Text.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0) visible = true;
-                        }
-                    }
-                    border.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+                    if (term.Length == 0 || row.Name.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        row.Bundle.Name.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0 || row.Notes.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
+                        visible.Add(row);
                 }
+                grid.ItemsSource = visible;
+                summary.Text = T("显示 " + visible.Count + " 个插件；多选后可用上方按钮批量操作。", "Showing " + visible.Count + " plugins; use the toolbar for batch actions.");
             };
-            page.Children.Add(Card(rows));
+            filter.TextChanged += delegate { applyFilter(); };
+            applyFilter();
             return new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         }
 
+        private static List<PluginRow> SelectedRows(DataGrid grid)
+        {
+            List<PluginRow> rows = new List<PluginRow>();
+            foreach (object item in grid.SelectedItems) { PluginRow row = item as PluginRow; if (row != null) rows.Add(row); }
+            return rows;
+        }
+
+        private static void ToggleRows(MainForm controller, DataGrid grid, bool enabled, Action refresh)
+        {
+            List<PluginRow> rows = SelectedRows(grid);
+            if (rows.Count == 0) { MessageBox.Show(T("请先选择插件。", "Select a plugin first.")); return; }
+            if (!controller.AllowWrite()) return;
+            try
+            {
+                foreach (PluginRow row in rows)
+                {
+                    if (row.Bundle.Protected) continue;
+                    if (row.Bundle.Self) continue;
+                    controller.SetBundle(row.Bundle.Name, enabled);
+                }
+                refresh();
+            }
+            catch (Exception error) { MessageBox.Show(error.Message); }
+        }
+
+        private static void SetSelf(MainForm controller, bool enabled, Action refresh)
+        {
+            if (!controller.AllowWrite()) return;
+            try { controller.SetBundle("dsh-external-tools", enabled); refresh(); }
+            catch (Exception error) { MessageBox.Show(error.Message); }
+        }
+
+        private static void OpenSelectedFolder(DataGrid grid)
+        {
+            List<PluginRow> rows = SelectedRows(grid);
+            if (rows.Count == 0 || string.IsNullOrEmpty(rows[0].Bundle.PackagePath)) { MessageBox.Show(T("这个插件没有本地包目录。", "No local package folder.")); return; }
+            try { Process.Start(new ProcessStartInfo(rows[0].Bundle.PackagePath) { UseShellExecute = true }); } catch (Exception error) { MessageBox.Show(error.Message); }
+        }
+
+        private static void ShowSelectedDetails(DataGrid grid)
+        {
+            List<PluginRow> rows = SelectedRows(grid);
+            if (rows.Count == 0) { MessageBox.Show(T("请先选择插件。", "Select a plugin first.")); return; }
+            ShowPluginDetails(rows[0].Bundle);
+        }
+
+        private static void ShowPluginDetails(BundleInfo bundle)
+        {
+            Window window = new Window
+            {
+                Title = T("插件详情", "Plugin details"),
+                Width = 760,
+                Height = 620,
+                Owner = Application.Current.MainWindow,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Background = new SolidColorBrush(Color.FromRgb(243, 244, 246))
+            };
+            Grid root = new Grid { Margin = new Thickness(16) };
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition());
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            TextBlock header = Heading(bundle.DisplayName + "  ·  " + bundle.Name, 18);
+            Grid.SetRow(header, 0); root.Children.Add(header);
+            TextBox text = new TextBox
+            {
+                IsReadOnly = true,
+                AcceptsReturn = true,
+                TextWrapping = TextWrapping.Wrap,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 12,
+                Background = Brushes.White,
+                BorderBrush = Line,
+                Text = BuildPluginDetails(bundle)
+            };
+            Grid.SetRow(text, 1); root.Children.Add(text);
+            StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+            buttons.Children.Add(Btn(T("打开包目录", "Open package folder"), delegate { try { Process.Start(new ProcessStartInfo(bundle.PackagePath) { UseShellExecute = true }); } catch { } }));
+            buttons.Children.Add(Btn(T("复制包名", "Copy package name"), delegate { Clipboard.SetText(bundle.Name); }));
+            buttons.Children.Add(Btn(T("关闭", "Close"), delegate { window.Close(); }));
+            Grid.SetRow(buttons, 2); root.Children.Add(buttons);
+            window.Content = root;
+            window.ShowDialog();
+        }
+
+        private static string BuildPluginDetails(BundleInfo bundle)
+        {
+            StringBuilder builder = new StringBuilder();
+            builder.AppendLine(T("名称      ", "Name      ") + bundle.DisplayName);
+            builder.AppendLine(T("包名      ", "Package   ") + bundle.Name);
+            builder.AppendLine(T("版本      ", "Version   ") + (string.IsNullOrEmpty(bundle.Version) ? "—" : bundle.Version));
+            builder.AppendLine(T("状态      ", "Status    ") + (bundle.Enabled ? T("已启用", "enabled") : T("已禁用", "disabled")));
+            builder.AppendLine(T("类型      ", "Kind      ") + PluginNotes(bundle));
+            builder.AppendLine(T("安装路径  ", "Path      ") + (string.IsNullOrEmpty(bundle.PackagePath) ? T("未安装或内置", "not installed / built-in") : bundle.PackagePath));
+            builder.AppendLine(T("依赖声明  ", "Spec      ") + (string.IsNullOrEmpty(bundle.DependencySpec) ? "—" : bundle.DependencySpec));
+            if (!string.IsNullOrEmpty(bundle.Author)) builder.AppendLine(T("作者      ", "Author    ") + bundle.Author);
+            if (!string.IsNullOrEmpty(bundle.License)) builder.AppendLine(T("许可      ", "License   ") + bundle.License);
+            if (!string.IsNullOrEmpty(bundle.Repository)) builder.AppendLine(T("仓库      ", "Repo      ") + bundle.Repository);
+            builder.AppendLine();
+            builder.AppendLine(T("说明", "Description"));
+            builder.AppendLine(string.IsNullOrEmpty(bundle.Description) ? "—" : bundle.Description);
+            string readme = ReadReadme(bundle);
+            if (readme.Length > 0) { builder.AppendLine(); builder.AppendLine(T("README 摘要", "README excerpt")); builder.AppendLine(readme); }
+            return builder.ToString();
+        }
+
+        private static string ReadReadme(BundleInfo bundle)
+        {
+            if (string.IsNullOrEmpty(bundle.PackagePath)) return "";
+            string[] names = { "README.md", "README_ZH.md", "README.zh.md", "readme.md" };
+            foreach (string name in names)
+            {
+                string path = Path.Combine(bundle.PackagePath, name);
+                if (!File.Exists(path)) continue;
+                try { string value = File.ReadAllText(path, Encoding.UTF8).Trim(); return value.Length > 7000 ? value.Substring(0, 7000) + "\r\n…" : value; } catch { return ""; }
+            }
+            return "";
+        }
+
+        private static void UpdateSelected(MainForm controller, DataGrid grid, Action refresh)
+        {
+            List<PluginRow> rows = SelectedRows(grid);
+            if (rows.Count == 0) { MessageBox.Show(T("请先选择插件。", "Select a plugin first.")); return; }
+            BundleInfo selected = rows[0].Bundle;
+            if (selected.Self || selected.Builtin || selected.Official) { MessageBox.Show(T("该插件不走 npm 更新。", "This plugin is not updated through npm.")); return; }
+            string spec = selected.DependencySpec ?? "";
+            if (spec.Length == 0 || spec.StartsWith("link:", StringComparison.OrdinalIgnoreCase) || spec.StartsWith("file:", StringComparison.OrdinalIgnoreCase) || spec.StartsWith("workspace:", StringComparison.OrdinalIgnoreCase))
+            { MessageBox.Show(T("这个插件不是 npm registry 安装的，无法更新。", "This plugin was not installed from npm registry.")); return; }
+            if (MessageBox.Show(T("更新 " + selected.DisplayName + " 到 npm 最新版？会先备份 package.json。", "Update " + selected.DisplayName + " to latest npm? A backup is made first."), T("更新插件", "Update plugin"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            if (!controller.AllowWrite() || controller.Store == null) return;
+            string backup;
+            try { backup = controller.Store.BackupManifest(); }
+            catch (Exception error) { MessageBox.Show(error.Message); return; }
+            try
+            {
+                string comspec = Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe";
+                ProcessStartInfo info = new ProcessStartInfo(comspec)
+                {
+                    Arguments = "/d /s /c npm install " + selected.Name + "@latest --save --no-audit --no-fund --package-lock=false 2>&1",
+                    WorkingDirectory = controller.Store.ProfileDir,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    StandardOutputEncoding = Encoding.UTF8
+                };
+                using (Process process = Process.Start(info))
+                {
+                    string output = process.StandardOutput.ReadToEnd();
+                    process.WaitForExit();
+                    controller.RefreshState();
+                    string tail = output.Length > 2600 ? output.Substring(output.Length - 2600) : output;
+                    MessageBox.Show((process.ExitCode == 0 ? T("更新完成，重启 DSH 后生效。", "Updated; restart DSH.") : T("npm 退出码 ", "npm exit code ") + process.ExitCode) + "\n\n" + T("备份：", "Backup: ") + backup + (tail.Length == 0 ? "" : "\n\n" + tail), T("更新插件", "Update plugin"), MessageBoxButton.OK, process.ExitCode == 0 ? MessageBoxImage.Information : MessageBoxImage.Error);
+                }
+            }
+            catch (Exception error) { MessageBox.Show(error.Message); }
+        }
         private static FrameworkElement SafetyPage(MainForm controller, Action refresh)
         {
             StackPanel page = Page();
