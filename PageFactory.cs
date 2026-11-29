@@ -124,8 +124,8 @@ namespace WpfShell
             DataGrid grid = null;
             StackPanel top = new StackPanel();
             TextBlock summary = new TextBlock { Text = "", FontSize = 11, Foreground = Muted, Margin = new Thickness(0, 0, 0, 8) };
-            StackPanel actions = new StackPanel { Orientation = Orientation.Horizontal };
-            TextBox filter = new TextBox { Width = 240, Height = 30, Margin = new Thickness(0, 0, 8, 8), VerticalContentAlignment = VerticalAlignment.Center };
+            WrapPanel actions = new WrapPanel { Orientation = Orientation.Horizontal };
+            TextBox filter = new TextBox { Width = 220, Height = 30, Margin = new Thickness(0, 0, 8, 8), VerticalContentAlignment = VerticalAlignment.Center };
             actions.Children.Add(filter);
             actions.Children.Add(Btn(T("刷新", "Refresh"), delegate { refresh(); }));
             actions.Children.Add(Btn(T("启用选中", "Enable selected"), delegate { ToggleRows(controller, grid, true, refresh); }));
@@ -179,6 +179,24 @@ namespace WpfShell
             return new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         }
 
+        private static DataGridTextColumn TextColumn(string header, string path, DataGridLength width, string tooltipPath)
+        {
+            Style style = new Style(typeof(TextBlock));
+            style.Setters.Add(new Setter(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis));
+            style.Setters.Add(new Setter(ToolTipService.ToolTipProperty, new System.Windows.Data.Binding(tooltipPath)));
+            return new DataGridTextColumn
+            {
+                Header = header,
+                Binding = new System.Windows.Data.Binding(path),
+                Width = width,
+                ElementStyle = style
+            };
+        }
+
+        private static DataGridTextColumn TextColumn(string header, string path, double width, string tooltipPath)
+        {
+            return TextColumn(header, path, new DataGridLength(width), tooltipPath);
+        }
         private static List<PluginRow> SelectedRows(DataGrid grid)
         {
             List<PluginRow> rows = new List<PluginRow>();

@@ -95,7 +95,7 @@
                             <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
                             <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
 
-                            <Button Grid.Row="0" Grid.Column="0" Style="{StaticResource CardButtonStyle}" Tag="plugin" Click="Module_Click">
+                            <Button Grid.Row="0" Grid.Column="0" Style="{StaticResource CardButtonStyle}" Tag="plugin" Click="Module_Click" AutomationProperties.Name="{DynamicResource CardPluginTitle}">
                                 <StackPanel><TextBlock Text="{DynamicResource CardPluginTitle}" FontSize="14" FontWeight="SemiBold" /><TextBlock Text="{DynamicResource CardPluginDesc}" FontSize="10" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" /></StackPanel>
                             </Button>
                             <Button Grid.Row="0" Grid.Column="1" Style="{StaticResource CardButtonStyle}" Tag="safety" Click="Module_Click">
