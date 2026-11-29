@@ -24,16 +24,16 @@ namespace WpfShell
         {
             switch (id)
             {
-                case "plugin": title = "插件控制"; description = "查看所有插件，禁用可疑项。"; return PluginPage(controller, refresh);
-                case "safety": title = "安全模式"; description = "只保留核心 bundle，快速定位启动问题。"; return SafetyPage(controller, refresh);
-                case "backup": title = "备份恢复"; description = "恢复 package.json，恢复前自动备份。"; return BackupPage(controller, refresh);
-                case "web": title = "Web 端 DSH"; description = "启动独立 web profile，用浏览器打开。"; return WebPage(controller, refresh);
-                case "diagnose": title = "一键诊断"; description = "检查配置、依赖、日志和进程。"; return DiagnosePage(controller, refresh);
-                case "log": title = "日志分析"; description = "查看日志，自动分析常见错误。"; return LogPage(controller, refresh);
-                case "repair": title = "修复工具"; description = "修依赖、打开目录、切换 profile。"; return RepairPage(controller, refresh);
-                case "install": title = "重装 DSH"; description = "打开安装包覆盖安装，不自动卸载。"; return ReinstallPage(controller, refresh);
-                case "about": title = "关于"; description = "便携版说明、路径与许可。"; return AboutPage();
-                default: title = "外部工具"; description = ""; return new StackPanel();
+                case "plugin": title = T("插件控制", "Plugin Control"); description = T("查看所有插件，禁用可疑项。", "Inspect all plugins and disable suspicious ones."); return PluginPage(controller, refresh);
+                case "safety": title = T("安全模式", "Safe Mode"); description = T("只保留核心 bundle，快速定位启动问题。", "Keep only core bundles to isolate startup problems."); return SafetyPage(controller, refresh);
+                case "backup": title = T("备份恢复", "Backup & Restore"); description = T("恢复 package.json，恢复前自动备份。", "Restore package.json with an automatic backup first."); return BackupPage(controller, refresh);
+                case "web": title = T("Web 端 DSH", "Web DSH"); description = T("启动独立 web profile，用浏览器打开。", "Start an isolated web profile and open it in a browser."); return WebPage(controller, refresh);
+                case "diagnose": title = T("一键诊断", "Quick Diagnosis"); description = T("检查配置、依赖、日志和进程。", "Check configuration, dependencies, logs and processes."); return DiagnosePage(controller, refresh);
+                case "log": title = T("日志分析", "Log Analysis"); description = T("查看日志，自动分析常见错误。", "Read logs and detect common errors."); return LogPage(controller, refresh);
+                case "repair": title = T("修复工具", "Repair Tools"); description = T("修依赖、打开目录、切换 profile。", "Fix dependencies, open folders and switch profiles."); return RepairPage(controller, refresh);
+                case "install": title = T("重装 DSH", "Reinstall DSH"); description = T("打开安装包覆盖安装，不自动卸载。", "Open the installer to reinstall without uninstalling."); return ReinstallPage(controller, refresh);
+                case "about": title = T("关于", "About"); description = T("便携版说明、路径与许可。", "Portable notes, paths and licenses."); return AboutPage();
+                default: title = T("外部工具", "External Tools"); description = ""; return new StackPanel();
             }
         }
 
@@ -348,13 +348,15 @@ namespace WpfShell
         }
         private static FrameworkElement SafetyPage(MainForm controller, Action refresh)
         {
+            bool safe = controller.Snapshot != null && controller.Snapshot.SafeMode;
             StackPanel page = Page();
-            StackPanel safe = new StackPanel();
-            safe.Children.Add(Heading(T("安全模式", "Safe mode")));
-            safe.Children.Add(Hint(T("只保留 dsh-base / dsh-web-app，其余 bundle 临时移出启动列表；写入前自动备份。", "Keep only dsh-base / dsh-web-app; other bundles are removed from the start list after a backup.")));
-            safe.Children.Add(Btn(T("进入安全模式", "Enter safe mode"), delegate { try { controller.ToggleSafeMode(false); refresh(); } catch (Exception e) { MessageBox.Show(e.Message); } }, true));
-            safe.Children.Add(Btn(T("安全模式并启动", "Enter and start"), delegate { try { controller.ToggleSafeMode(true); refresh(); } catch (Exception e) { MessageBox.Show(e.Message); } }));
-            page.Children.Add(Card(safe));
+            StackPanel safeCard = new StackPanel();
+            safeCard.Children.Add(Heading(T("安全模式", "Safe mode")));
+            safeCard.Children.Add(Hint(T("只保留 dsh-base / dsh-web-app，其余 bundle 临时移出启动列表；写入前自动备份。", "Keep only dsh-base / dsh-web-app; other bundles are removed from the start list after a backup.")));
+            safeCard.Children.Add(new TextBlock { Text = safe ? T("安全模式已开启", "Safe mode is on") : T("正常", "Normal"), FontWeight = FontWeights.SemiBold, Foreground = safe ? Danger : Success, Margin = new Thickness(0, 0, 0, 8) });
+            safeCard.Children.Add(Btn(safe ? T("退出安全模式", "Exit safe mode") : T("进入安全模式", "Enter safe mode"), delegate { try { controller.ToggleSafeMode(false); refresh(); } catch (Exception e) { MessageBox.Show(e.Message); } }, true));
+            safeCard.Children.Add(Btn(safe ? T("退出并启动", "Exit and start") : T("安全模式并启动", "Enter and start"), delegate { try { controller.ToggleSafeMode(true); refresh(); } catch (Exception e) { MessageBox.Show(e.Message); } }));
+            page.Children.Add(Card(safeCard));
 
             StackPanel config = new StackPanel();
             config.Children.Add(Heading(T("配置文件", "Configuration")));
@@ -376,7 +378,6 @@ namespace WpfShell
             page.Children.Add(Card(process));
             return new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         }
-
         private static FrameworkElement BackupPage(MainForm controller, Action refresh)
         {
             StackPanel page = Page();
@@ -544,19 +545,42 @@ namespace WpfShell
         {
             DshEnvironment.Refresh();
             StackPanel page = Page();
-            StackPanel card = new StackPanel();
-            card.Children.Add(Heading(T("打开安装包覆盖安装", "Open installer to reinstall")));
-            card.Children.Add(Hint(T("不会自动卸载；安装器可能要求管理员权限。", "Nothing is uninstalled automatically; the installer may require administrator rights.")));
-            card.Children.Add(new TextBlock { Text = T("自动查找: ", "Auto-detect: ") + (DshEnvironment.FindInstaller() ?? T("未找到", "not found")), Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
-            card.Children.Add(Btn(T("选择并打开安装包", "Select and open installer"), delegate
+            StackPanel current = new StackPanel();
+            current.Children.Add(Heading(T("当前安装", "Current install")));
+            current.Children.Add(new TextBlock { Text = T("版本: ", "Version: ") + (DshEnvironment.InstalledVersion ?? T("未找到", "not found")), Foreground = Ink, Margin = new Thickness(0, 2, 0, 0) });
+            current.Children.Add(new TextBlock { Text = L.T(DshEnvironment.StateText) + "  ·  " + DshEnvironment.SupportedLabel, Foreground = DshEnvironment.State == DshVersionState.Matched ? Success : Danger, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 4, 0, 0) });
+            current.Children.Add(Hint(DshEnvironment.ReinstallAllowed ? T("版本匹配，可以打开安装包覆盖安装。个人 profile 不会被删除。", "Version matches; the installer may be opened. Personal profile is not removed.") : T("当前 DSH 版本不在验证范围内，重装入口已禁用，避免装错版本。", "Current DSH version is outside the verified range; reinstall is disabled to avoid the wrong version.")));
+            page.Children.Add(Card(current));
+
+            StackPanel action = new StackPanel();
+            action.Children.Add(Heading(T("打开安装包覆盖安装", "Open installer to reinstall")));
+            action.Children.Add(Hint(T("不会自动卸载；安装器可能要求管理员权限。", "Nothing is uninstalled automatically; the installer may require administrator rights.")));
+            string found = DshEnvironment.FindInstaller();
+            action.Children.Add(new TextBlock { Text = T("自动查找: ", "Auto-detect: ") + (found ?? T("未找到", "not found")), Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
+            StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal };
+            Button open = Btn(found == null ? T("选择安装包…", "Select installer…") : T("打开安装包", "Open installer"), delegate
             {
-                Microsoft.Win32.OpenFileDialog dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Installer (*.exe)|*.exe|All files (*.*)|*.*", CheckFileExists = true };
-                if (dialog.ShowDialog() == true) { try { Process.Start(new ProcessStartInfo(dialog.FileName) { UseShellExecute = true }); } catch (Exception error) { MessageBox.Show(error.Message); } }
-            }, true));
-            page.Children.Add(Card(card));
+                if (!DshEnvironment.ReinstallAllowed) { MessageBox.Show(T("版本不匹配，重装入口已禁用。", "Version mismatch; reinstall is disabled.")); return; }
+                string installer = DshEnvironment.FindInstaller();
+                if (string.IsNullOrEmpty(installer))
+                {
+                    Microsoft.Win32.OpenFileDialog dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Installer (*.exe)|*.exe|All files (*.*)|*.*", CheckFileExists = true };
+                    if (dialog.ShowDialog() != true) return;
+                    installer = dialog.FileName;
+                }
+                if (!DshEnvironment.LooksLikeInstaller(installer)) { MessageBox.Show(T("这个文件看起来不是 DSH 安装包。", "This file does not look like a DSH installer.")); return; }
+                if (ManifestStore.DshProcessCount() > 0 && MessageBox.Show(T("DSH 正在运行。安装器通常要求先退出 DSH。仍要打开吗？", "DSH is running. The installer usually requires it to be closed. Open anyway?"), T("DSH 正在运行", "DSH is running"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+                try { Process.Start(new ProcessStartInfo(installer) { UseShellExecute = true }); }
+                catch (Exception error) { MessageBox.Show(error.Message); }
+            }, true);
+            open.IsEnabled = DshEnvironment.ReinstallAllowed;
+            buttons.Children.Add(open);
+            buttons.Children.Add(Btn(T("重新检测版本", "Check version again"), delegate { DshEnvironment.Refresh(); refresh(); }));
+            buttons.Children.Add(Btn(T("打开安装目录", "Open install folder"), delegate { try { string exe = ManifestStore.FindDshExecutable(); if (!string.IsNullOrEmpty(exe)) Process.Start(new ProcessStartInfo(Path.GetDirectoryName(exe)) { UseShellExecute = true }); } catch { } }));
+            action.Children.Add(buttons);
+            page.Children.Add(Card(action));
             return page;
         }
-
         private static FrameworkElement AboutPage()
         {
             StackPanel page = Page();

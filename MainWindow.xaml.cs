@@ -60,6 +60,8 @@ namespace WpfShell
                 StatDshValue.Text = L.IsEnglish ? snapshot.DshProcessCount.ToString() : snapshot.DshProcessCount + " 个";
                 StatBackupValue.Text = L.IsEnglish ? snapshot.BackupCount.ToString() : snapshot.BackupCount + " 份";
                 StatSafetyValue.Text = snapshot.SafeMode ? S("StatSafeOn") : S("StatNormal");
+                FooterProfile.Text = "profile: " + (controller.Store == null ? "—" : controller.Store.ProfileDir);
+                FooterDsh.Text = "DSH: " + (DshEnvironment.InstalledVersion ?? "—");
             }
             catch
             {
@@ -67,6 +69,11 @@ namespace WpfShell
                 StatBackupValue.Text = "—";
                 StatSafetyValue.Text = "—";
             }
+        }
+
+        private void ForceWrite_Changed(object sender, RoutedEventArgs e)
+        {
+            controller.SetForceWrite(ForceWriteCheck.IsChecked == true);
         }
 
         private void SetActive(string id)

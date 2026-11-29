@@ -466,7 +466,15 @@ namespace DshExternalTools
 
         internal ManifestStore Store { get { return store; } }
         internal ProfileSnapshot Snapshot { get { return snapshot; } }
-        internal bool ForceWrite { get { return forceCheck != null && forceCheck.Checked; } }
+        private bool forceWriteOverride;
+
+        internal bool ForceWrite { get { return forceWriteOverride || (forceCheck != null && forceCheck.Checked); } }
+
+        internal void SetForceWrite(bool value)
+        {
+            forceWriteOverride = value;
+            if (forceCheck != null) forceCheck.Checked = value;
+        }
 
         internal void LoadState()
         {
