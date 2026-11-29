@@ -2,6 +2,10 @@
 
 ## [1.0.1] - 2026-11-29
 
+**概括：1.0.1 把界面层从 WinForms 重写为 WPF 原生页面，移除模块用 `WindowsFormsHost` 托管的方式；保留原内核和文件操作，补齐插件、备份、日志、诊断、重装等操作入口，并修复插件识别和窄窗口工具栏裁切。**
+
+**Summary: 1.0.1 rewrites the UI layer as native WPF pages instead of hosting WinForms modules through `WindowsFormsHost`. The kernel and file operations are preserved, plugin/backup/log/diagnosis/reinstall actions are restored, and plugin detection plus narrow-window toolbar clipping are fixed.**
+
 ### 中文
 
 **WPF 原生界面**
