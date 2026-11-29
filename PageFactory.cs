@@ -135,13 +135,6 @@ namespace WpfShell
             actions.Children.Add(Btn(T("更新插件", "Update"), delegate { UpdateSelected(controller, grid, refresh); }));
             actions.Children.Add(Btn(T("打开 profile", "Open profile"), delegate { if (controller.Store != null) controller.OpenFolder(controller.Store.ProfileDir); }));
             top.Children.Add(actions);
-
-            StackPanel self = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 8) };
-            bool selfEnabled = snapshot != null && snapshot.Enabled;
-            self.Children.Add(new TextBlock { Text = T("本工具插件：", "This tool bundle: ") + (selfEnabled ? T("已启用", "enabled") : T("未启用", "not enabled")), Foreground = Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
-            self.Children.Add(Btn(T("启用本工具", "Enable this tool"), delegate { SetSelf(controller, true, refresh); }, !selfEnabled));
-            self.Children.Add(Btn(T("禁用本工具", "Disable this tool"), delegate { SetSelf(controller, false, refresh); }, selfEnabled));
-            top.Children.Add(self);
             top.Children.Add(summary);
 
             grid = new DataGrid
@@ -208,13 +201,6 @@ namespace WpfShell
                 }
                 refresh();
             }
-            catch (Exception error) { MessageBox.Show(error.Message); }
-        }
-
-        private static void SetSelf(MainForm controller, bool enabled, Action refresh)
-        {
-            if (!controller.AllowWrite()) return;
-            try { controller.SetBundle("dsh-external-tools", enabled); refresh(); }
             catch (Exception error) { MessageBox.Show(error.Message); }
         }
 
