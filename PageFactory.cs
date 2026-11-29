@@ -415,7 +415,7 @@ namespace WpfShell
             StackPanel page = Page();
             TextBox report = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily("Consolas"), FontSize = 12, Height = 460, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Background = Brushes.White, BorderBrush = Line };
             report.Text = BuildDiagnosis(controller);
-            StackPanel toolbar = new StackPanel { Orientation = Orientation.Horizontal };
+            WrapPanel toolbar = new WrapPanel { Orientation = Orientation.Horizontal };
             toolbar.Children.Add(Btn(T("重新诊断", "Run again"), delegate { report.Text = BuildDiagnosis(controller); }, true));
             toolbar.Children.Add(Btn(T("复制报告", "Copy report"), delegate { Clipboard.SetText(report.Text); }));
             toolbar.Children.Add(Btn(T("导出诊断包", "Export"), delegate
@@ -457,9 +457,10 @@ namespace WpfShell
         private static FrameworkElement LogPage(MainForm controller, Action refresh)
         {
             StackPanel page = Page();
-            ComboBox files = new ComboBox { Height = 30, Margin = new Thickness(0, 0, 8, 8), MinWidth = 420 };
-            TextBox content = new TextBox { IsReadOnly = true, AcceptsReturn = true, FontFamily = new FontFamily("Consolas"), FontSize = 11, Height = 380, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Background = Brushes.White, BorderBrush = Line };
-            TextBox findings = new TextBox { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 120, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Background = Brushes.White, BorderBrush = Line };
+            ComboBox files = new ComboBox { Height = 30, Margin = new Thickness(0, 0, 8, 8), MinWidth = 260, MaxWidth = 420 };
+            TextBox content = new TextBox { IsReadOnly = true, AcceptsReturn = true, FontFamily = new FontFamily("Consolas"), FontSize = 11, Height = 360, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, Background = Brushes.White, BorderBrush = Line };
+            ListBox findings = new ListBox { Height = 120, Background = Brushes.White, BorderBrush = Line };
+            List<LogFinding> results = new List<LogFinding>();
             List<string> paths = ManifestStore.FindLogFiles(controller.Store == null ? null : controller.Store.ProfileDir) ?? new List<string>();
             foreach (string path in paths) files.Items.Add(path);
             if (files.Items.Count > 0) files.SelectedIndex = 0;
@@ -469,26 +470,33 @@ namespace WpfShell
                 try { content.Text = File.ReadAllText((string)files.SelectedItem); }
                 catch (Exception error) { content.Text = error.Message; }
             };
-            StackPanel toolbar = new StackPanel { Orientation = Orientation.Horizontal };
+
+            WrapPanel toolbar = new WrapPanel { Orientation = Orientation.Horizontal };
             toolbar.Children.Add(files);
             toolbar.Children.Add(Btn(T("刷新", "Refresh"), delegate { refresh(); }));
             toolbar.Children.Add(Btn(T("分析", "Analyze"), delegate
             {
-                List<LogFinding> results = LogAnalyzer.Analyze(paths);
-                StringBuilder builder = new StringBuilder();
+                results = LogAnalyzer.Analyze(paths);
+                List<string> labels = new List<string>();
                 foreach (LogFinding finding in results)
-                    builder.AppendLine("[" + finding.Severity + "] " + finding.Title + " ×" + finding.Count + "\n  " + finding.Suggestion);
-                findings.Text = builder.Length == 0 ? T("没有匹配到常见错误。", "No common errors matched.") : builder.ToString();
+                    labels.Add("[" + finding.Severity + "] " + L.T(finding.Title) + " ×" + finding.Count);
+                findings.ItemsSource = labels;
+                content.Text = labels.Count == 0 ? T("没有匹配到常见错误。", "No common errors matched.") : content.Text;
             }, true));
+            toolbar.Children.Add(Btn(T("复制日志", "Copy log"), delegate { if (!string.IsNullOrEmpty(content.Text)) Clipboard.SetText(content.Text); }));
             toolbar.Children.Add(Btn(T("打开日志目录", "Open log folder"), delegate { controller.OpenLogFolder(files.SelectedItem as string); }));
             page.Children.Add(toolbar);
             page.Children.Add(Card(content));
             page.Children.Add(Heading(T("分析", "Analysis"), 13));
             page.Children.Add(Card(findings));
-            if (files.Items.Count > 0) files.SelectionChanged += delegate { };
+            findings.MouseDoubleClick += delegate
+            {
+                if (findings.SelectedIndex < 0 || findings.SelectedIndex >= results.Count) return;
+                LogFinding finding = results[findings.SelectedIndex];
+                MessageBox.Show(L.T(finding.Suggestion) + "\n\n" + T("样本：", "Sample: ") + "\n" + finding.Sample, L.T(finding.Title));
+            };
             return new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         }
-
         private static FrameworkElement WebPage(MainForm controller, Action refresh)
         {
             DshEnvironment.Refresh();
