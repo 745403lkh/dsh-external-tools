@@ -1,5 +1,57 @@
 # 更新日志 / Changelog
 
+## [1.0.1] - 2026-11-29
+
+### 中文
+
+**WPF 原生界面**
+- 主界面和全部模块页改为 WPF，不再使用 `WindowsFormsHost` 承载模块。
+- 保留原有内核、模块逻辑和文件操作，只替换界面层。
+- 侧栏导航、浅色 Fluent 风格、应用图标和窗口尺寸统一。
+- 模块标题和描述跟随中文 / English / 跟随系统切换，不再中英混排。
+
+**功能补齐**
+- 插件控制：四列 DataGrid、多选批量启用/禁用、详情和 README、打开插件目录、npm 更新、筛选和备注。
+- 安全模式：当前状态、进入/退出及按钮文案联动。
+- 备份恢复：刷新、打开备份目录、保留数量提示。
+- Web 端：版本状态、端口说明、运行中确认、不可用时禁用启动。
+- 一键诊断：DSH 路径/版本/验证状态、ERROR/WARN 建议。
+- 日志分析：复制日志、可双击查看的规则分析结果。
+- 重装：版本保护、安装包校验、运行中确认、重新检测、打开安装目录。
+- 主界面：恢复“DSH 运行时强制写入”和 profile/DSH 状态。
+- 关于：保留原信息，并补充项目、作者、MIT、WPF/.NET 许可与第三方声明。
+
+**修复**
+- 修复插件 bundle 数组兼容问题，启用状态不再全部误判为禁用。
+- 修复插件页窄窗口下工具栏被裁、版本和备注截断。
+- 修复日志/诊断工具栏在窄窗口下按钮不可见。
+- 删除已失效的“本工具插件”自身启用区块。
+
+### English
+
+**Native WPF UI**
+- The shell and every module page are now WPF; module views are no longer hosted through `WindowsFormsHost`.
+- Existing kernel, module logic and file operations are preserved; only the UI layer changed.
+- Unified sidebar navigation, light Fluent styling, application icon and window sizing.
+- Page titles and descriptions follow Chinese / English / Follow system without mixed-language headers.
+
+**Restored functionality**
+- Plugin control: four-column DataGrid, multi-select enable/disable, details and README, open package folder, npm update, filtering and notes.
+- Safe mode: current state plus matching enter/exit labels.
+- Backup & restore: refresh, open backup folder and retention hint.
+- Web DSH: version state, port note, running confirmation and disabled start when unavailable.
+- Diagnosis: DSH path/version/verification state and ERROR/WARN advice.
+- Log analysis: copy log and double-clickable rule findings.
+- Reinstall: version guard, installer validation, running confirmation, re-check and open install folder.
+- Shell: restored "force write while DSH runs" and profile/DSH status.
+- About: original information plus project, author, MIT, WPF/.NET and third-party notices.
+
+**Fixes**
+- Fixed bundle array compatibility so plugin enabled states are no longer all reported as disabled.
+- Fixed clipped plugin toolbar and truncated version/notes at narrow widths.
+- Fixed hidden log/diagnosis toolbar actions at narrow widths.
+- Removed the obsolete self-plugin enable/disable block.
+
 ## [1.0.0] - 2026-11-24
 
 首个正式版。这里只写它能做什么，不写迭代过程。
