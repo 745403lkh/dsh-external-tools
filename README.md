@@ -1,13 +1,13 @@
 # dsh-external-tools：DSH 外部工具 / DSH External Tools
 
-**当前版本：1.0.1（WPF 原生 UI）**  
-1.0.1 是 WPF 原生 UI 版本；1.0.0 的代码与 Release 保留在历史中。
+**当前版本：1.1.0（WPF 原生 UI + 全量备份）**
+1.1.0 在 1.0.1 的 WPF 原生界面上加入全量备份与恢复；1.0.1 及更早版本保留在历史中。
 
 DSH 的**独立急救/调试台**。单个便携 EXE，不加载 DSH、Node 或 Electron；DSH 崩溃、卡死、插件导致启动失败时，用它诊断配置和日志、进入安全模式、恢复备份、结束卡死进程、修依赖。
 
 **独立运行，不依赖 DSH 插件。** 双击即可运行，可独立分发。
 
-[下载最新版](https://github.com/745403lkh/dsh-external-tools/releases/latest) · [更新日志](CHANGELOG.md) · [1.0.1 发布说明](docs/RELEASE-1.0.1.md) · [English](#english) · [MIT](LICENSE)
+[下载最新版](https://github.com/745403lkh/dsh-external-tools/releases/latest) · [更新日志](CHANGELOG.md) · [1.1.0 发布说明](docs/RELEASE-1.1.0.md) · [English](#english) · [MIT](LICENSE)
 
 ## 预览
 
@@ -36,7 +36,7 @@ DSH 的**独立急救/调试台**。单个便携 EXE，不加载 DSH、Node 或 
 | 改坏了 `cordis.patch.yml` | **修复 → 重置 cordis.patch.yml**：先备份，再写回 `[]` |
 | 依赖丢失 / `node_modules` 损坏 | **修复 → 打开终端修依赖**：在 profile 目录执行 `pnpm install --prefer-offline` |
 | 卡死进程残留 | **首页/修复 → 结束 DSH 进程** |
-| 想回到之前能用的配置 | **修复 → 备份恢复**：选中 `package.json` 备份恢复，恢复前再备份当前配置 |
+| 想回到之前能用的数据 | **备份恢复**：按配置/标准/完整/仓鼠/自定义备份，支持从历史清单恢复；恢复前为配置生成安全副本 |
 | 不知道哪里坏了 | **诊断**：检查 JSON、bundle 列表、依赖、patch、日志、进程；**日志**页可做智能分析 |
 | 需要给别人排查 | **诊断 → 导出诊断包**：ZIP 包含配置、patch、日志、bundle 列表、进程列表和诊断报告 |
 
@@ -53,7 +53,7 @@ DSH 的**独立急救/调试台**。单个便携 EXE，不加载 DSH、Node 或 
 2. 首页会显示插件状态、DSH 进程数、备份数、安全模式状态。
 3. 点 **一键诊断**，先看 `诊断` 页的 ERROR / WARN 和建议。
 4. 如果 DSH 起不来，进 **安全模式** 模块，点 **安全模式并启动**；能起来就说明是某个插件的问题，再回 **插件控制** 逐个启用定位。
-5. 需要回滚时，进 **备份恢复** 模块。
+5. 需要回滚或换机时，进 **备份恢复**：先选档位估算大小，再开始备份；从历史清单恢复。
 
 > EXE 是本地编译的未签名程序。Windows 首次运行如提示“未知发布者”，选择“更多信息 → 仍要运行”。它不联网、不上传配置，只读写本机 profile。
 
@@ -65,7 +65,7 @@ DSH 的**独立急救/调试台**。单个便携 EXE，不加载 DSH、Node 或 
 
 - **插件控制**：全部 bundle，可筛选、双击切换；显示插件名称（包名在 tooltip），底部可 **查看详情 / 更新插件 / 打开目录**；更新走 npm registry，先备份 package.json；本地 link 和官方内置插件不走 npm 更新。
 - **安全模式**：只保留核心 bundle，判断是不是插件导致 DSH 起不来；也包含 patch 重置和进程操作。
-- **备份恢复**：列出 package.json 备份，恢复前再备份当前文件。
+- **备份恢复**：全量备份五档（配置/标准/完整/仓鼠/自定义），可备份会话、附件、插件数据、工作区和 `link:` 源码；默认目录 `%LOCALAPPDATA%\dsh-external-tools\full-backups`；保留原有 `package.json` 备份与恢复。
 - **一键诊断**：profile/JSON、bundle 列表、依赖、patch、日志、进程；每条带级别和建议，可复制/导出诊断包。
 - **日志分析**：列出 `hub.log`、`~/.dsh/logs/*.log` 等；查看尾部 500 行；**智能分析**常见报错。
 - **Web 端 DSH**：启动独立的 `web` profile。使用 DSH 自带 CLI 的绝对路径（`DeepSeek Harness.exe + lib/bin.js web --port 0`）启动，不依赖 PATH 或 `DSH_*` 环境变量；web 与 desktop 的插件、设置、会话隔离。
@@ -262,7 +262,7 @@ dsh-external-tools/
 
 - GitHub：https://github.com/745403lkh/dsh-external-tools
 - 更新日志：[CHANGELOG.md](CHANGELOG.md)
-- 发布说明：[docs/RELEASE-1.0.1.md](docs/RELEASE-1.0.1.md)
+- 发布说明：[docs/RELEASE-1.1.0.md](docs/RELEASE-1.1.0.md)
 - 发布步骤：[docs/RELEASING.md](docs/RELEASING.md)
 
 ## 许可
@@ -277,7 +277,7 @@ MIT。见 [LICENSE](LICENSE)。
 
 ![English UI](https://raw.githubusercontent.com/745403lkh/dsh-external-tools/main/docs/preview-en.png)
 
-### DSH External Tools 1.0.1
+### DSH External Tools 1.1.0
 
 A standalone rescue and debug console for DeepSeek Harness. The main entry is the **`dsh-external-tools.exe`** in the repository root: double-click it to run; it does not load DSH, Node, or Electron. Use it when DSH crashes, hangs, or a plugin prevents it from starting: diagnose configuration and logs, enter safe mode, restore backups, stop a stuck process, and repair dependencies.
 
@@ -304,7 +304,7 @@ What it can do:
 | `cordis.patch.yml` was corrupted | **Repair → Reset cordis.patch.yml**: back up first, then write `[]` |
 | Dependencies are missing or `node_modules` is broken | **Repair → Open terminal to repair dependencies**: run `pnpm install --prefer-offline` in the profile |
 | A stuck process remains | **Home / Repair → Stop DSH process** |
-| You want to return to a previous working configuration | **Repair → Backup and restore**: select a `package.json` backup; the current config is backed up again before restoring |
+| You want to return to previous working data | **Backup and restore**: use Config/Standard/Full/Hamster/Custom tiers and restore from history; configuration gets a safety copy before restore |
 | You do not know what broke | **Diagnosis**: check JSON, bundle list, dependencies, patch, logs, and processes; **Logs** provides smart analysis |
 | You need someone else to investigate | **Diagnosis → Export diagnostic package**: ZIP with config, patch, logs, bundle list, process list, and report |
 
@@ -319,7 +319,7 @@ What it can do:
 2. The home page shows plugin state, DSH process count, backup count, and safe-mode state.
 3. Click **Quick diagnosis** and read the ERROR / WARN items and suggestions on the Diagnosis page.
 4. If DSH cannot start, open **Safe mode** and click **Enter safe mode and start**; if it starts, a plugin is the cause. Return to **Plugin control** and re-enable plugins one by one.
-5. To roll back, open **Backup and restore**.
+5. To roll back or move to another machine, open **Backup and restore**: estimate a tier, start the backup, then restore from history.
 
 > The EXE is locally built and unsigned. If Windows shows "Unknown publisher" on first launch, choose "More info → Run anyway". It does not access the network or upload configuration; it only reads and writes local profile files.
 
@@ -329,7 +329,7 @@ The UI follows a minimal Windows Settings style: light gray surface, white round
 
 - **Plugin control**: all bundles, filterable, double-click to toggle; shows display names (package id in the tooltip), with **Details / Update plugin / Open folder** at the bottom. Updates use the npm registry and back up `package.json` first; local links and official built-in bundles do not use npm updates.
 - **Safe mode**: keep only the core bundles to determine whether a plugin prevents DSH from starting; also contains patch reset and process actions.
-- **Backup and restore**: list `package.json` backups; back up the current file before restoring.
+- **Backup and restore**: five tiers (Config/Standard/Full/Hamster/Custom) for configuration, sessions, attachments, plugin data, workspaces, and `link:` sources; default folder `%LOCALAPPDATA%\dsh-external-tools\full-backups`; preserves the existing `package.json` backup/restore list.
 - **Quick diagnosis**: profile/JSON, bundle list, dependencies, patch, logs, and processes; every item has a level and suggestion, and the report can be copied or exported as a diagnostic package.
 - **Log analysis**: list `hub.log`, `~/.dsh/logs/*.log`, and others; inspect the last 500 lines; **Smart analysis** covers common errors.
 - **Web DSH**: start an isolated `web` profile through the DSH CLI's absolute path (`DeepSeek Harness.exe + lib/bin.js web --port 0`), without relying on PATH or `DSH_*` environment variables. The web profile keeps its plugins, settings, and sessions separate from desktop.
@@ -515,7 +515,7 @@ dsh-external-tools/
 
 - GitHub: https://github.com/745403lkh/dsh-external-tools
 - Changelog: [CHANGELOG.md](CHANGELOG.md)
-- Release notes: [docs/RELEASE-1.0.0.md](docs/RELEASE-1.0.0.md)
+- Release notes: [docs/RELEASE-1.1.0.md](docs/RELEASE-1.1.0.md)
 - Releasing: [docs/RELEASING.md](docs/RELEASING.md)
 
 ### License

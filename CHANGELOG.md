@@ -1,5 +1,55 @@
 # 更新日志 / Changelog
 
+## [1.1.0] - 2026-12-06
+
+对比上一正式版 1.0.1：在 WPF 原生界面上加入全量备份与恢复，支持配置/标准/完整/仓鼠/自定义五档，并修复备份历史按钮裁切。
+
+### 中文
+
+**新增**
+- 全量备份五档：配置快照、标准全量、完整全量、仓鼠模式、自定义
+- 配置快照包含 profile 配置与 DSH 全局设置；标准全量再加入会话、附件、插件数据和工作区索引
+- 完整全量支持 `link:` 插件源码和已登记工作区；仓鼠模式可包含 `node_modules`、浏览器 engine、runtime、缓存和日志
+- 自定义模式支持逐项勾选、选择工作区和排除 glob
+- 备份历史显示时间、档位、体积和文件数，支持打开目录与从清单恢复
+- 恢复前自动为配置/设置生成安全副本
+- 保留原有 `package.json` 备份列表与恢复入口
+
+**改进**
+- 默认备份目录改为 `%LOCALAPPDATA%\dsh-external-tools\full-backups`
+- 备份前提供体积、文件数和剩余空间估算；备份/恢复后台执行并可取消
+- 备份清单记录档位、来源、排除规则、文件数和警告
+
+**修复**
+- 修复备份历史行「打开」按钮左半边被固定列宽裁切
+
+**说明**
+- 不备份 `.credentials.yaml`；恢复按原始路径写回，暂不支持工作区重映射
+
+### English
+
+Compared to the previous stable 1.0.1: adds full backup and restore on the native WPF UI with Config, Standard, Full, Hamster, and Custom tiers, and fixes the clipped button in backup history.
+
+**Added**
+- Five backup tiers: Config snapshot, Standard, Full, Hamster, Custom
+- Config snapshot includes profile configuration and DSH global settings; Standard adds sessions, attachments, plugin data, and workspace index
+- Full includes `link:` plugin sources and registered workspaces; Hamster can include `node_modules`, browser engine, runtime, caches, and logs
+- Custom mode supports per-block selection, workspace selection, and exclude globs
+- Backup history shows time, tier, size, and file count, with open-folder and restore-from-manifest actions
+- Automatic safety copy of configuration/settings before restore
+- Preserves the existing `package.json` backup list and restore entry
+
+**Changed**
+- Default backup root is now `%LOCALAPPDATA%\dsh-external-tools\full-backups`
+- Size, file-count, and free-space estimates before backup; backup/restore run in the background and can be cancelled
+- Manifests record tier, sources, exclude rules, file counts, and warnings
+
+**Fixed**
+- The left half of the "Open" button in backup history was clipped by a fixed-width column
+
+**Notes**
+- `.credentials.yaml` is not backed up; restore writes to original paths and does not remap workspaces yet
+
 ## [1.0.1] - 2026-11-29
 
 对比上一正式版 1.0.0：界面层改为 WPF 原生，内核和文件操作不变；模块入口补齐，并修复插件识别与窄窗口裁切。

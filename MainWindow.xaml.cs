@@ -22,8 +22,11 @@ namespace WpfShell
             Loaded += delegate
             {
                 FitContent();
-                SetActive("home");
-                RefreshHome();
+                string start = "home";
+                foreach (string arg in Environment.GetCommandLineArgs())
+                    if (arg.StartsWith("--page=", StringComparison.OrdinalIgnoreCase)) start = arg.Substring(7);
+                if (string.IsNullOrEmpty(start) || start == "home") { SetActive("home"); RefreshHome(); }
+                else OpenModule(start);
             };
             SizeChanged += delegate { FitContent(); };
         }

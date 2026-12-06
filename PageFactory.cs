@@ -2,7 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -26,7 +29,7 @@ namespace WpfShell
             {
                 case "plugin": title = T("插件控制", "Plugin Control"); description = T("查看所有插件，禁用可疑项。", "Inspect all plugins and disable suspicious ones."); return PluginPage(controller, refresh);
                 case "safety": title = T("安全模式", "Safe Mode"); description = T("只保留核心 bundle，快速定位启动问题。", "Keep only core bundles to isolate startup problems."); return SafetyPage(controller, refresh);
-                case "backup": title = T("备份恢复", "Backup & Restore"); description = T("恢复 package.json，恢复前自动备份。", "Restore package.json with an automatic backup first."); return BackupPage(controller, refresh);
+                case "backup": title = T("备份恢复", "Backup & Restore"); description = T("全量备份配置、会话、插件数据和工作区；可恢复。", "Full backups of config, sessions, plugin data and workspaces; restorable."); return BackupPage(controller, refresh);
                 case "web": title = T("Web 端 DSH", "Web DSH"); description = T("启动独立 web profile，用浏览器打开。", "Start an isolated web profile and open it in a browser."); return WebPage(controller, refresh);
                 case "diagnose": title = T("一键诊断", "Quick Diagnosis"); description = T("检查配置、依赖、日志和进程。", "Check configuration, dependencies, logs and processes."); return DiagnosePage(controller, refresh);
                 case "log": title = T("日志分析", "Log Analysis"); description = T("查看日志，自动分析常见错误。", "Read logs and detect common errors."); return LogPage(controller, refresh);
@@ -381,35 +384,336 @@ namespace WpfShell
         private static FrameworkElement BackupPage(MainForm controller, Action refresh)
         {
             StackPanel page = Page();
+            string profile = controller.Store == null ? null : controller.Store.ProfileDir;
+            if (string.IsNullOrEmpty(profile))
+            {
+                page.Children.Add(Card(new TextBlock { Text = T("未找到 profile，无法备份。", "Profile not found; cannot back up."), Foreground = Danger }));
+                return page;
+            }
+
+            FullBackupService service = new FullBackupService(profile, FullBackupService.DetectDshHome(profile));
+            List<WorkspaceEntry> workspaces = FullBackupService.ReadWorkspaces(profile);
+
             StackPanel head = new StackPanel();
-            head.Children.Add(Heading(T("package.json 备份", "package.json backups")));
-            head.Children.Add(Hint(T("恢复前会自动备份当前 package.json。", "The current package.json is backed up before restoring.")));
+            head.Children.Add(Heading(T("DSH 全量备份", "DSH full backup")));
+            head.Children.Add(Hint(T("配置、会话、附件、插件数据和可选工作区。默认不包含 node_modules、runtime、浏览器 engine 和缓存。", "Configuration, sessions, attachments, plugin data and optional workspaces. node_modules, runtime, browser engine and caches are excluded by default.")));
+            head.Children.Add(new TextBlock { Text = T("凭据 .credentials.yaml 本版不包含。", ".credentials.yaml is not included in this beta."), Foreground = Muted, FontSize = 10, Margin = new Thickness(0, 2, 0, 0) });
+            head.Children.Add(new TextBlock { Text = T("备份位置：", "Backup location: ") + service.BackupRoot, Foreground = Muted, FontSize = 10, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
             page.Children.Add(Card(head));
 
-            StackPanel list = new StackPanel();
-            List<BackupInfo> backups = controller.Store == null ? new List<BackupInfo>() : controller.Store.ListBackups();
-            if (backups.Count == 0) list.Children.Add(Hint(T("还没有备份。", "No backups yet.")));
-            foreach (BackupInfo backup in backups)
+            StackPanel modeCard = new StackPanel();
+            WrapPanel modeRow = new WrapPanel { Orientation = Orientation.Horizontal };
+            modeRow.Children.Add(new TextBlock { Text = T("档位", "Mode"), FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
+            ComboBox modeCombo = new ComboBox { Width = 220, Height = 30, Margin = new Thickness(0, 0, 10, 8) };
+            modeCombo.Items.Add(new ComboBoxItem { Content = T("配置快照（最小）", "Config snapshot (smallest)"), Tag = "Config" });
+            modeCombo.Items.Add(new ComboBoxItem { Content = T("标准全量", "Standard full"), Tag = "Standard" });
+            modeCombo.Items.Add(new ComboBoxItem { Content = T("完整全量（含工作区）", "Complete (with workspaces)"), Tag = "Full" });
+            modeCombo.Items.Add(new ComboBoxItem { Content = T("仓鼠模式（全部）", "Hamster (everything)"), Tag = "Hamster" });
+            modeCombo.Items.Add(new ComboBoxItem { Content = T("自定义", "Custom"), Tag = "Custom" });
+            modeRow.Children.Add(modeCombo);
+            modeCard.Children.Add(modeRow);
+            TextBlock modeDesc = new TextBlock { Foreground = Muted, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) };
+            modeCard.Children.Add(modeDesc);
+
+            CheckBox optConfig = Cb(T("Profile 配置", "Profile config"), true);
+            CheckBox optSettings = Cb(T("DSH 全局设置", "DSH settings"), true);
+            CheckBox optSessions = Cb(T("会话记录", "Sessions"), true);
+            CheckBox optAttachments = Cb(T("会话附件", "Attachments"), true);
+            CheckBox optPluginData = Cb(T("插件用户数据", "Plugin data"), true);
+            CheckBox optIndex = Cb(T("工作区索引", "Workspace index"), true);
+            CheckBox optLinked = Cb(T("link: 插件源码", "link: plugin sources"), false);
+            CheckBox optWorkspaces = Cb(T("工作区项目文件", "Workspace project files"), false);
+            CheckBox optNodeModules = Cb("node_modules", false);
+            CheckBox optEngine = Cb(T("浏览器 engine", "Browser engine"), false);
+            CheckBox optRuntime = Cb("DSH runtime", false);
+            CheckBox optCache = Cb(T("缓存 / 日志", "Cache / logs"), false);
+
+            WrapPanel customBlocks = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 4) };
+            foreach (CheckBox cb in new[] { optConfig, optSettings, optSessions, optAttachments, optPluginData, optIndex, optLinked, optWorkspaces, optNodeModules, optEngine, optRuntime, optCache })
+            {
+                cb.Margin = new Thickness(0, 0, 14, 6);
+                customBlocks.Children.Add(cb);
+            }
+
+            StackPanel workspacePanel = new StackPanel { Margin = new Thickness(0, 2, 0, 6) };
+            workspacePanel.Children.Add(new TextBlock { Text = T("工作区", "Workspaces"), FontWeight = FontWeights.SemiBold, FontSize = 11, Margin = new Thickness(0, 2, 0, 4) });
+            List<CheckBox> workspaceChecks = new List<CheckBox>();
+            foreach (WorkspaceEntry workspace in workspaces)
+            {
+                CheckBox cb = new CheckBox { Content = workspace.Title + "   " + workspace.Path, IsChecked = true, FontSize = 10, Margin = new Thickness(0, 1, 0, 1), ToolTip = workspace.Path, Tag = workspace.Path };
+                workspaceChecks.Add(cb);
+                workspacePanel.Children.Add(cb);
+            }
+            if (workspaces.Count == 0) workspacePanel.Children.Add(Hint(T("没有登记的工作区。", "No registered workspaces.")));
+            ScrollViewer workspaceScroll = new ScrollViewer { Content = workspacePanel, MaxHeight = 130, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            TextBlock workspaceHint = new TextBlock { Text = T("完整全量/仓鼠模式会包含全部已登记工作区。", "Complete and Hamster modes include all registered workspaces."), Foreground = Muted, FontSize = 10, TextWrapping = TextWrapping.Wrap };
+            TextBox excludes = new TextBox { Height = 52, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily("Consolas"), FontSize = 11, Margin = new Thickness(0, 4, 0, 4), ToolTip = T("每行一个 glob，例如 **/node_modules/**", "One glob per line, e.g. **/node_modules/**") };
+
+            StackPanel customPanel = new StackPanel();
+            customPanel.Children.Add(new TextBlock { Text = T("自定义块", "Custom blocks"), FontWeight = FontWeights.SemiBold, FontSize = 11, Margin = new Thickness(0, 4, 0, 0) });
+            customPanel.Children.Add(customBlocks);
+            customPanel.Children.Add(workspaceScroll);
+            customPanel.Children.Add(new TextBlock { Text = T("排除规则（每行一个 glob）", "Exclude rules (one glob per line)"), Foreground = Muted, FontSize = 10, Margin = new Thickness(0, 4, 0, 0) });
+            customPanel.Children.Add(excludes);
+            customPanel.Visibility = Visibility.Collapsed;
+            modeCard.Children.Add(customPanel);
+            modeCard.Children.Add(workspaceHint);
+            page.Children.Add(Card(modeCard));
+
+            StackPanel actionCard = new StackPanel();
+            WrapPanel actions = new WrapPanel { Orientation = Orientation.Horizontal };
+            Button estimate = Btn(T("估算大小", "Estimate"), delegate { });
+            Button start = Btn(T("开始备份", "Start backup"), delegate { }, true);
+            Button cancel = Btn(T("取消", "Cancel"), delegate { });
+            Button openFolder = Btn(T("打开备份目录", "Open backup folder"), delegate
+            {
+                Directory.CreateDirectory(service.BackupRoot);
+                Process.Start(new ProcessStartInfo(service.BackupRoot) { UseShellExecute = true });
+            });
+            Button refreshList = Btn(T("刷新", "Refresh"), delegate { refresh(); });
+            cancel.IsEnabled = false;
+            foreach (Button button in new[] { estimate, cancel, openFolder, refreshList }) actions.Children.Add(button);
+            actions.Children.Add(start);
+            actionCard.Children.Add(actions);
+            ProgressBar bar = new ProgressBar { Height = 6, Margin = new Thickness(0, 8, 0, 4), Minimum = 0, Maximum = 100 };
+            TextBlock status = new TextBlock { Text = T("选择档位后先估算，再开始备份。", "Choose a mode, estimate, then start."), Foreground = Muted, FontSize = 10, TextWrapping = TextWrapping.Wrap };
+            actionCard.Children.Add(bar);
+            actionCard.Children.Add(status);
+            page.Children.Add(Card(actionCard));
+
+            Action<BackupProgress> onProgress = delegate (BackupProgress p)
+            {
+                if (p == null) return;
+                bar.IsIndeterminate = p.Phase == "estimate";
+                if (p.BytesTotal > 0) bar.Value = Math.Min(100, (double)p.BytesDone * 100 / p.BytesTotal);
+                status.Text = (p.Phase == "estimate" ? T("估算中：", "Estimating: ") : T("备份中：", "Backing up: ")) + (p.Current ?? "") + "  " + FormatBytes(p.BytesDone) + (p.BytesTotal > 0 ? " / " + FormatBytes(p.BytesTotal) : "");
+            };
+            Progress<BackupProgress> progress = new Progress<BackupProgress>(onProgress);
+            CancellationTokenSource cts = null;
+
+            Action<bool> setBusy = delegate (bool busy)
+            {
+                estimate.IsEnabled = !busy;
+                start.IsEnabled = !busy;
+                cancel.IsEnabled = busy;
+                modeCombo.IsEnabled = !busy;
+                bar.IsIndeterminate = busy;
+                if (!busy) bar.Value = 0;
+            };
+
+            Func<BackupOptions> collect = delegate
+            {
+                BackupMode selected = BackupMode.Standard;
+                ComboBoxItem item = modeCombo.SelectedItem as ComboBoxItem;
+                if (item != null) Enum.TryParse<BackupMode>(Convert.ToString(item.Tag), out selected);
+                BackupOptions options = new BackupOptions { Mode = selected };
+                if (selected == BackupMode.Custom)
+                {
+                    options.IncludeConfig = optConfig.IsChecked == true;
+                    options.IncludeSettings = optSettings.IsChecked == true;
+                    options.IncludeSessions = optSessions.IsChecked == true;
+                    options.IncludeAttachments = optAttachments.IsChecked == true;
+                    options.IncludePluginData = optPluginData.IsChecked == true;
+                    options.IncludeWorkspaceIndex = optIndex.IsChecked == true;
+                    options.IncludeLinkedSources = optLinked.IsChecked == true;
+                    options.IncludeWorkspaces = optWorkspaces.IsChecked == true;
+                    options.IncludeNodeModules = optNodeModules.IsChecked == true;
+                    options.IncludeBrowserEngine = optEngine.IsChecked == true;
+                    options.IncludeRuntime = optRuntime.IsChecked == true;
+                    options.IncludeCache = optCache.IsChecked == true;
+                    options.IncludeLogs = optCache.IsChecked == true;
+                    options.Workspaces = workspaceChecks.Where(delegate (CheckBox c) { return c.IsChecked == true; }).Select(delegate (CheckBox c) { return Convert.ToString(c.Tag); }).ToList();
+                    options.ExcludeGlobs = (excludes.Text ?? "").Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(delegate (string s) { return s.Trim(); }).Where(delegate (string s) { return s.Length > 0; }).ToList();
+                }
+                else if (selected == BackupMode.Full || selected == BackupMode.Hamster)
+                {
+                    options.Workspaces = workspaces.Select(delegate (WorkspaceEntry w) { return w.Path; }).ToList();
+                }
+                return options;
+            };
+
+            Action syncMode = delegate
+            {
+                ComboBoxItem item = modeCombo.SelectedItem as ComboBoxItem;
+                string tag = item == null ? "Standard" : Convert.ToString(item.Tag);
+                bool custom = tag == "Custom";
+                customPanel.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
+                workspaceHint.Visibility = (tag == "Full" || tag == "Hamster") ? Visibility.Visible : Visibility.Collapsed;
+                if (!custom)
+                {
+                    bool config = tag == "Config";
+                    bool all = tag == "Full" || tag == "Hamster";
+                    optConfig.IsChecked = true;
+                    optSettings.IsChecked = true;
+                    optSessions.IsChecked = !config;
+                    optAttachments.IsChecked = !config;
+                    optPluginData.IsChecked = !config;
+                    optIndex.IsChecked = !config;
+                    optLinked.IsChecked = all;
+                    optWorkspaces.IsChecked = all;
+                    optNodeModules.IsChecked = tag == "Hamster";
+                    optEngine.IsChecked = tag == "Hamster";
+                    optRuntime.IsChecked = tag == "Hamster";
+                    optCache.IsChecked = tag == "Hamster";
+                }
+                workspaceScroll.Visibility = (custom && optWorkspaces.IsChecked == true) ? Visibility.Visible : Visibility.Collapsed;
+                if (tag == "Config") modeDesc.Text = T("只备份 profile 配置和 DSH 设置，最小、最快。", "Only profile configuration and DSH settings; smallest and fastest.");
+                else if (tag == "Standard") modeDesc.Text = T("配置 + 设置 + 会话 + 附件 + 插件数据；不含工作区、插件源码和依赖。", "Config + settings + sessions + attachments + plugin data; no workspaces, linked sources or dependencies.");
+                else if (tag == "Full") modeDesc.Text = T("标准全量 + link 插件源码 + 全部已登记工作区。", "Standard + linked plugin sources + all registered workspaces.");
+                else if (tag == "Hamster") modeDesc.Text = T("完整全量 + node_modules、浏览器 engine、runtime、缓存日志。体积可能非常大。", "Complete + node_modules, browser engine, runtime and caches. Can be very large.");
+                else modeDesc.Text = T("自己选择块、工作区和排除规则。", "Choose blocks, workspaces and exclude rules.");
+            };
+            modeCombo.SelectionChanged += delegate { syncMode(); };
+            optWorkspaces.Click += delegate { workspaceScroll.Visibility = (optWorkspaces.IsChecked == true) ? Visibility.Visible : Visibility.Collapsed; };
+            modeCombo.SelectedIndex = 1;
+            syncMode();
+
+            estimate.Click += delegate
+            {
+                if (cts != null) return;
+                BackupOptions options = collect();
+                cts = new CancellationTokenSource();
+                setBusy(true);
+                status.Text = T("正在估算…", "Estimating…");
+                Task.Run(delegate
+                {
+                    try
+                    {
+                        BackupPlan plan = service.BuildPlan(options, cts.Token, progress);
+                        Application.Current.Dispatcher.BeginInvoke(new Action(delegate
+                        {
+                            cts = null;
+                            setBusy(false);
+                            long free = GetFreeSpace(service.BackupRoot);
+                            status.Text = T("预计：", "Estimated: ") + FormatBytes(plan.TotalBytes) + " · " + plan.FileCount + T(" 个文件", " files") + T("；可用空间 ", "; free ") + FormatBytes(free) + (plan.TotalBytes > free ? T("（空间不足）", " (not enough space)") : "");
+                            if (plan.Warnings.Count > 0) status.Text += " · " + plan.Warnings.Count + T(" 条警告", " warnings");
+                        }));
+                    }
+                    catch (OperationCanceledException) { Application.Current.Dispatcher.BeginInvoke(new Action(delegate { cts = null; setBusy(false); status.Text = T("已取消估算。", "Estimate cancelled."); })); }
+                    catch (Exception error) { Application.Current.Dispatcher.BeginInvoke(new Action(delegate { cts = null; setBusy(false); MessageBox.Show(error.Message); })); }
+                });
+            };
+
+            start.Click += delegate
+            {
+                if (cts != null) return;
+                BackupOptions options = collect();
+                bool liveData = options.Mode == BackupMode.Standard
+                    || options.Mode == BackupMode.Full
+                    || options.Mode == BackupMode.Hamster
+                    || (options.Mode == BackupMode.Custom && (options.IncludeSessions || options.IncludeWorkspaces));
+                if (liveData && ManifestStore.DshProcessCount() > 0)
+                {
+                    if (MessageBox.Show(T("DSH 正在运行。会话/工作区文件可能不一致，建议先退出 DSH。仍要备份吗？", "DSH is running. Sessions/workspaces may be inconsistent; close DSH first. Back up anyway?"), T("DSH 正在运行", "DSH is running"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+                }
+                cts = new CancellationTokenSource();
+                setBusy(true);
+                status.Text = T("准备备份…", "Preparing backup…");
+                Task.Run(delegate
+                {
+                    try
+                    {
+                        BackupResult result = service.CreateBackup(options, cts.Token, progress);
+                        Application.Current.Dispatcher.BeginInvoke(new Action(delegate
+                        {
+                            cts = null;
+                            setBusy(false);
+                            string message = T("备份完成：", "Backup complete: ") + result.Path + "\n" + FormatBytes(result.Manifest.TotalBytes) + " · " + result.Manifest.FileCount + T(" 个文件", " files");
+                            if (result.Warnings.Count > 0) message += "\n\n" + T("警告：", "Warnings: ") + result.Warnings.Count;
+                            MessageBox.Show(message, T("备份完成", "Backup complete"), MessageBoxButton.OK, MessageBoxImage.Information);
+                            refresh();
+                        }));
+                    }
+                    catch (OperationCanceledException) { Application.Current.Dispatcher.BeginInvoke(new Action(delegate { cts = null; setBusy(false); status.Text = T("已取消备份。", "Backup cancelled."); })); }
+                    catch (Exception error) { Application.Current.Dispatcher.BeginInvoke(new Action(delegate { cts = null; setBusy(false); MessageBox.Show(error.Message, T("备份失败", "Backup failed"), MessageBoxButton.OK, MessageBoxImage.Error); })); }
+                });
+            };
+
+            cancel.Click += delegate { if (cts != null) { cts.Cancel(); status.Text = T("正在取消…", "Cancelling…"); } };
+
+            StackPanel history = new StackPanel();
+            List<BackupManifest> manifests = FullBackupService.ListBackups(profile);
+            if (manifests.Count == 0) history.Children.Add(Hint(T("还没有全量备份。", "No full backups yet.")));
+            foreach (BackupManifest manifest in manifests)
             {
                 Grid row = new Grid { Margin = new Thickness(0, 4, 0, 4) };
                 row.ColumnDefinitions.Add(new ColumnDefinition());
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(160) });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(120) });
-                TextBlock name = new TextBlock { Text = backup.Name, Foreground = Ink, VerticalAlignment = VerticalAlignment.Center };
-                TextBlock size = new TextBlock { Text = FormatBytes(backup.Bytes), Foreground = Muted, VerticalAlignment = VerticalAlignment.Center };
-                Button restore = Btn(T("恢复", "Restore"), delegate
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                StackPanel info = new StackPanel();
+                info.Children.Add(new TextBlock { Text = manifest.CreatedAt + " · " + manifest.Mode, Foreground = Ink, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+                info.Children.Add(new TextBlock { Text = FormatBytes(manifest.TotalBytes) + " · " + manifest.FileCount + T(" 个文件", " files"), Foreground = Muted, FontSize = 10 });
+                StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+                string backupPath = Path.Combine(service.BackupRoot, string.IsNullOrEmpty(manifest.BackupFolder) ? SafeFolderName(manifest.CreatedAt) : manifest.BackupFolder);
+                buttons.Children.Add(Btn(T("打开", "Open"), delegate { if (Directory.Exists(backupPath)) Process.Start(new ProcessStartInfo(backupPath) { UseShellExecute = true }); }));
+                buttons.Children.Add(Btn(T("恢复", "Restore"), delegate
+                {
+                    if (cts != null) return;
+                    if (MessageBox.Show(T("恢复会覆盖当前的配置、会话和插件数据。建议先退出 DSH，并确认已有当前备份。继续？", "Restore overwrites current config, sessions and plugin data. Close DSH and confirm a current backup first. Continue?"), T("恢复全量备份", "Restore full backup"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+                    cts = new CancellationTokenSource();
+                    setBusy(true);
+                    status.Text = T("正在恢复…", "Restoring…");
+                    Task.Run(delegate
+                    {
+                        try
+                        {
+                            RestoreResult result = FullBackupService.Restore(manifest, backupPath, cts.Token, progress);
+                            Application.Current.Dispatcher.BeginInvoke(new Action(delegate
+                            {
+                                cts = null;
+                                setBusy(false);
+                                MessageBox.Show(T("恢复完成：", "Restore complete: ") + result.Files + T(" 个文件", " files") + (result.Warnings.Count > 0 ? "\n" + result.Warnings.Count + T(" 条警告", " warnings") : "") + "\n" + T("恢复前安全副本：", "Safety copy: ") + result.SafetyPath, T("恢复完成", "Restore complete"));
+                                refresh();
+                            }));
+                        }
+                        catch (OperationCanceledException) { Application.Current.Dispatcher.BeginInvoke(new Action(delegate { cts = null; setBusy(false); status.Text = T("已取消恢复。", "Restore cancelled."); })); }
+                        catch (Exception error) { Application.Current.Dispatcher.BeginInvoke(new Action(delegate { cts = null; setBusy(false); MessageBox.Show(error.Message, T("恢复失败", "Restore failed"), MessageBoxButton.OK, MessageBoxImage.Error); })); }
+                    });
+                }, true));
+                Grid.SetColumn(info, 0); Grid.SetColumn(buttons, 1);
+                row.Children.Add(info); row.Children.Add(buttons);
+                history.Children.Add(row);
+            }
+            page.Children.Add(Card(history));
+
+            StackPanel legacy = new StackPanel();
+            legacy.Children.Add(Heading(T("旧的 package.json 备份", "Legacy package.json backups"), 13));
+            List<BackupInfo> backups = controller.Store.ListBackups();
+            if (backups.Count == 0) legacy.Children.Add(Hint(T("没有旧式备份。", "No legacy backups.")));
+            foreach (BackupInfo backup in backups)
+            {
+                WrapPanel row = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 3) };
+                row.Children.Add(new TextBlock { Text = backup.Name + "  " + FormatBytes(backup.Bytes), Width = 420, Foreground = Muted, VerticalAlignment = VerticalAlignment.Center });
+                row.Children.Add(Btn(T("恢复", "Restore"), delegate
                 {
                     try { controller.RestoreBackup(backup); refresh(); }
                     catch (Exception error) { MessageBox.Show(error.Message); }
-                });
-                Grid.SetColumn(name, 0); Grid.SetColumn(size, 1); Grid.SetColumn(restore, 2);
-                row.Children.Add(name); row.Children.Add(size); row.Children.Add(restore);
-                list.Children.Add(row);
+                }));
+                legacy.Children.Add(row);
             }
-            page.Children.Add(Card(list));
+            page.Children.Add(Card(legacy));
             return new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         }
 
+        private static CheckBox Cb(string text, bool value)
+        {
+            return new CheckBox { Content = text, IsChecked = value, FontSize = 11 };
+        }
+
+        private static long GetFreeSpace(string path)
+        {
+            try
+            {
+                string root = Path.GetPathRoot(Path.GetFullPath(path));
+                return string.IsNullOrEmpty(root) ? 0 : new DriveInfo(root).AvailableFreeSpace;
+            }
+            catch { return 0; }
+        }
+
+        private static string SafeFolderName(string createdAt)
+        {
+            try { return DateTime.Parse(createdAt).ToString("yyyyMMdd-HHmmss"); }
+            catch { return createdAt.Replace(":", "-").Replace("T", "-").Replace(".", "-"); }
+        }
         private static FrameworkElement DiagnosePage(MainForm controller, Action refresh)
         {
             StackPanel page = Page();
