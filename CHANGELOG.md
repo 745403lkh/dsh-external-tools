@@ -1,5 +1,47 @@
 # 更新日志 / Changelog
 
+## [1.2.0-beta3] - 2026-12-06
+
+对比上一正式版 1.1.0：修复工具新增会话日志检查与修复，并修正会话标题、滚动和中文字形。当前为本地测试包，未发布到 GitHub / npm。
+
+### 中文
+
+**新增**
+- 修复工具新增「会话打不开 / 顺序错乱」：按工作区、会话选择，先检查再修复
+- 会话列表显示标题、修改时间、大小和短 ID，支持按标题、工作区或会话 ID 搜索
+- 只调整 `developer/message` 的 `turn/step` 错位和顺序，不改用户、助手、工具内容
+- 修复前自动备份 `session.v4.jsonl.zstd`，修复后复验；失败不会覆盖原日志
+
+**修复**
+- 会话列表优先显示 DSH 中用户重命名后的标题：读取日志末尾 `session/title`（`source.kind = "user"`），回退到 DSH 标题或首条用户消息
+- 会话列表改为受高度约束的滚动区域，滚动条和鼠标滚轮可用
+- 中文字体改为 `Microsoft YaHei UI` 优先，并显式设置 `zh-CN`，避免回退到日文字形
+
+**说明**
+- beta3 只做本地测试包，没有发布到 GitHub 或 npm
+- 扫描和修复只针对会话日志顺序，不处理磁盘损坏、凭据、插件依赖或 DSH 进程问题
+- 运行中的 DSH 可能正在写会话，建议先退出 DSH 再修复；修复会重新编号日志
+
+### English
+
+Compared to the previous stable 1.1.0: the Repair Tools page gains conversation-log inspection and repair, plus fixes for titles, scrolling, and Chinese glyphs. This is a local test build, not published to GitHub or npm.
+
+**Added**
+- New "Conversation won’t open / order error" repair: pick a workspace and conversation, check first, then repair
+- Conversation list shows title, modified time, size, and short ID, with search by title, workspace, or conversation ID
+- Only `developer/message` `turn/step` misordering is fixed; user, assistant, and tool content is untouched
+- The original `session.v4.jsonl.zstd` is backed up before repair and re-validated afterwards; a failed repair never overwrites it
+
+**Fixed**
+- Conversation titles prefer a user rename from DSH: the tail `session/title` event (`source.kind = "user"`) wins, falling back to the DSH title or the first user message
+- The conversation list scrolls inside a height-constrained region with a working scrollbar and mouse wheel
+- Chinese text prefers `Microsoft YaHei UI` with an explicit `zh-CN` language, avoiding fallback to Japanese glyphs
+
+**Notes**
+- beta3 is a local test build; it is not published to GitHub or npm
+- Scanning and repair cover conversation-log ordering only — not disk damage, credentials, plugin dependencies, or DSH processes
+- Quit DSH before repairing, since a running DSH may be writing the conversation; repair renumbers the log
+
 ## [1.1.0] - 2026-12-06
 
 对比上一正式版 1.0.1：在 WPF 原生界面上加入全量备份与恢复，支持配置/标准/完整/仓鼠/自定义五档，并修复备份历史按钮裁切。

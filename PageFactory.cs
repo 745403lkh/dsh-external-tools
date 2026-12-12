@@ -33,7 +33,7 @@ namespace WpfShell
                 case "web": title = T("Web 端 DSH", "Web DSH"); description = T("启动独立 web profile，用浏览器打开。", "Start an isolated web profile and open it in a browser."); return WebPage(controller, refresh);
                 case "diagnose": title = T("一键诊断", "Quick Diagnosis"); description = T("检查配置、依赖、日志和进程。", "Check configuration, dependencies, logs and processes."); return DiagnosePage(controller, refresh);
                 case "log": title = T("日志分析", "Log Analysis"); description = T("查看日志，自动分析常见错误。", "Read logs and detect common errors."); return LogPage(controller, refresh);
-                case "repair": title = T("修复工具", "Repair Tools"); description = T("修依赖、打开目录、切换 profile。", "Fix dependencies, open folders and switch profiles."); return RepairPage(controller, refresh);
+                case "repair": title = T("修复工具", "Repair Tools"); description = T("按需选择修复项；工作区和会话单独选择。", "Choose a repair item; pick its workspace and conversation separately."); return RepairPage(controller, refresh);
                 case "install": title = T("重装 DSH", "Reinstall DSH"); description = T("打开安装包覆盖安装，不自动卸载。", "Open the installer to reinstall without uninstalling."); return ReinstallPage(controller, refresh);
                 case "about": title = T("关于", "About"); description = T("便携版说明、路径与许可。", "Portable notes, paths and licenses."); return AboutPage();
                 default: title = T("外部工具", "External Tools"); description = ""; return new StackPanel();
@@ -826,9 +826,93 @@ namespace WpfShell
             return page;
         }
 
+        private sealed class RepairEntry
+        {
+            public string Title;
+            public string Description;
+            public Action Open;
+        }
+
         private static FrameworkElement RepairPage(MainForm controller, Action refresh)
         {
             StackPanel page = Page();
+
+            List<RepairEntry> entries = new List<RepairEntry>
+            {
+                new RepairEntry
+                {
+                    Title = T("会话打不开 / 顺序错乱", "Conversation won’t open / order error"),
+                    Description = T("会话提示记录损坏或无法继续时，检查顺序错位的消息。选择工作区和会话，先预览再修复。", "When a conversation reports a broken record or cannot resume, check messages stored in the wrong order. Pick a workspace and conversation, preview, then repair."),
+                    Open = delegate { OpenSessionRepair(controller); }
+                }
+            };
+
+            StackPanel list = new StackPanel();
+            list.Children.Add(Heading(T("可修复的问题", "Repairable issues")));
+            list.Children.Add(Hint(T("选择一项，先检查再决定是否修复。", "Choose an item, check it first, then decide whether to repair.")));
+            Grid searchBox = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+            TextBox search = new TextBox
+            {
+                Height = 30,
+                VerticalContentAlignment = VerticalAlignment.Center,
+                Padding = new Thickness(8, 0, 8, 0)
+            };
+            TextBlock watermark = new TextBlock
+            {
+                Text = T("搜索修复项…", "Search repair items…"),
+                Foreground = Muted,
+                Margin = new Thickness(10, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                IsHitTestVisible = false
+            };
+            searchBox.Children.Add(search);
+            searchBox.Children.Add(watermark);
+            list.Children.Add(searchBox);
+            TextBlock count = new TextBlock { FontSize = 10, Foreground = Muted, Margin = new Thickness(0, 0, 0, 6) };
+            StackPanel items = new StackPanel();
+            list.Children.Add(count);
+            list.Children.Add(items);
+
+            Action render = delegate
+            {
+                string term = (search.Text ?? "").Trim();
+                items.Children.Clear();
+                int shown = 0;
+                foreach (RepairEntry entry in entries)
+                {
+                    if (term.Length > 0 &&
+                        entry.Title.IndexOf(term, StringComparison.OrdinalIgnoreCase) < 0 &&
+                        entry.Description.IndexOf(term, StringComparison.OrdinalIgnoreCase) < 0)
+                        continue;
+                    shown++;
+                    Button button = new Button
+                    {
+                        HorizontalContentAlignment = HorizontalAlignment.Left,
+                        HorizontalAlignment = HorizontalAlignment.Stretch,
+                        Background = Brushes.White,
+                        BorderBrush = Line,
+                        BorderThickness = new Thickness(1),
+                        Padding = new Thickness(12),
+                        Margin = new Thickness(0, 0, 0, 8)
+                    };
+                    StackPanel body = new StackPanel();
+                    body.Children.Add(new TextBlock { Text = entry.Title, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Ink });
+                    body.Children.Add(new TextBlock { Text = entry.Description, FontSize = 11, Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 0) });
+                    button.Content = body;
+                    RepairEntry captured = entry;
+                    button.Click += delegate { captured.Open(); };
+                    items.Children.Add(button);
+                }
+                count.Text = shown == 0 ? T("没有匹配的修复项。", "No matching repair items.") : T("显示 " + shown + " 个修复项", "Showing " + shown + " repair items");
+            };
+            search.TextChanged += delegate
+            {
+                watermark.Visibility = string.IsNullOrWhiteSpace(search.Text) ? Visibility.Visible : Visibility.Collapsed;
+                render();
+            };
+            render();
+            page.Children.Add(Card(list));
+
             StackPanel deps = new StackPanel();
             deps.Children.Add(Heading(T("依赖修复", "Dependency repair")));
             deps.Children.Add(Hint(T("插件目录缺失或 node_modules 损坏时，在 profile 目录执行 pnpm install；会打开终端。", "Run pnpm install in the profile folder when plugins or node_modules are broken; a terminal opens.")));
@@ -851,6 +935,18 @@ namespace WpfShell
             profile.Children.Add(Btn(T("选择 profile 目录…", "Select profile folder…"), delegate { controller.ChooseProfile(); refresh(); }));
             page.Children.Add(Card(profile));
             return new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        }
+
+        private static void OpenSessionRepair(MainForm controller)
+        {
+            string profile = controller.Store == null ? null : controller.Store.ProfileDir;
+            string dshHome = FullBackupService.DetectDshHome(profile);
+            if (string.IsNullOrEmpty(dshHome))
+                dshHome = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".dsh");
+            SessionRepairWindow window = new SessionRepairWindow(dshHome);
+            if (Application.Current != null && Application.Current.MainWindow != null)
+                window.Owner = Application.Current.MainWindow;
+            window.ShowDialog();
         }
 
         private static FrameworkElement ReinstallPage(MainForm controller, Action refresh)

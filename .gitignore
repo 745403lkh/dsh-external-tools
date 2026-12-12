@@ -23,5 +23,13 @@ wpf-shell/extract/
 bin/
 obj/
 publish/
+publish-*/
 extract/
 /dsh-external-tools.exe
+
+# Versioned release packages live in releases/ but are not tracked by git.
+# Keep one copy per version here; delete duplicate build folders instead.
+releases/
+
+# Local debug screenshots and scratch files
+_local/

@@ -1,13 +1,13 @@
 # dsh-external-tools：DSH 外部工具 / DSH External Tools
 
-**当前版本：1.1.0（WPF 原生 UI + 全量备份）**
-1.1.0 在 1.0.1 的 WPF 原生界面上加入全量备份与恢复；1.0.1 及更早版本保留在历史中。
+**当前版本：1.2.0 beta3（会话日志修复）**
+1.2.0 beta3 在 1.1.0 的全量备份上加入会话日志检查与修复；1.1.0 及更早版本保留在历史中。
 
 DSH 的**独立急救/调试台**。单个便携 EXE，不加载 DSH、Node 或 Electron；DSH 崩溃、卡死、插件导致启动失败时，用它诊断配置和日志、进入安全模式、恢复备份、结束卡死进程、修依赖。
 
 **独立运行，不依赖 DSH 插件。** 双击即可运行，可独立分发。
 
-[下载最新版](https://github.com/745403lkh/dsh-external-tools/releases/latest) · [更新日志](CHANGELOG.md) · [1.1.0 发布说明](docs/RELEASE-1.1.0.md) · [English](#english) · [MIT](LICENSE)
+[下载最新版](https://github.com/745403lkh/dsh-external-tools/releases/latest) · [更新日志](CHANGELOG.md) · [1.2.0 beta3 发布说明](docs/RELEASE-1.2.0-beta3.md) · [English](#english) · [MIT](LICENSE)
 
 ## 预览
 
@@ -38,6 +38,7 @@ DSH 的**独立急救/调试台**。单个便携 EXE，不加载 DSH、Node 或 
 | 卡死进程残留 | **首页/修复 → 结束 DSH 进程** |
 | 想回到之前能用的数据 | **备份恢复**：按配置/标准/完整/仓鼠/自定义备份，支持从历史清单恢复；恢复前为配置生成安全副本 |
 | 不知道哪里坏了 | **诊断**：检查 JSON、bundle 列表、依赖、patch、日志、进程；**日志**页可做智能分析 |
+| 会话打不开 / 消息顺序错乱 | **修复工具 → 会话打不开 / 顺序错乱**：按工作区、会话选择，先检查再修复；只调整 `developer/message` 的 turn/step 错位，原日志自动留 `.bak-时间` 备份，修复后复验 |
 | 需要给别人排查 | **诊断 → 导出诊断包**：ZIP 包含配置、patch、日志、bundle 列表、进程列表和诊断报告 |
 
 ---
@@ -69,7 +70,7 @@ DSH 的**独立急救/调试台**。单个便携 EXE，不加载 DSH、Node 或 
 - **一键诊断**：profile/JSON、bundle 列表、依赖、patch、日志、进程；每条带级别和建议，可复制/导出诊断包。
 - **日志分析**：列出 `hub.log`、`~/.dsh/logs/*.log` 等；查看尾部 500 行；**智能分析**常见报错。
 - **Web 端 DSH**：启动独立的 `web` profile。使用 DSH 自带 CLI 的绝对路径（`DeepSeek Harness.exe + lib/bin.js web --port 0`）启动，不依赖 PATH 或 `DSH_*` 环境变量；web 与 desktop 的插件、设置、会话隔离。
-- **修复工具**：pnpm 依赖修复、配置/日志/工具目录、切换 profile。
+- **修复工具**：会话日志检查与修复（工作区/会话选择、预览、备份、复验）、pnpm 依赖修复、配置/日志/工具目录、切换 profile。
 - **重装 DSH**：只打开官方安装包，不自动卸载/静默安装。优先使用 `%LOCALAPPDATA%\@deepseek-aidsh-desktop-updater\installer.exe`，找不到时弹出文件选择。
 - **关于**：便携版说明、版本、路径、受保护列表、许可。
 

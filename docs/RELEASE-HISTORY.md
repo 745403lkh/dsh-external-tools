@@ -1,0 +1,21 @@
+# 发行物存档 / Release ledger
+
+工作区里只保留最近两份安装包（当前稳定版 + 在测 beta），见 `releases/<版本>/`（已被 `.gitignore` 忽略）。
+README 与 RELEASING 里不再提的旧包，按下面的清单清理；需要找回时用对应 tag 重新构建，或核对这些 SHA-256。
+
+Only the latest stable and the beta under test are kept on disk in `releases/<version>/` (git-ignored).
+Old packages removed from the workspace are listed below with their hashes, so a rebuild from the matching tag can be verified.
+
+| 版本 / Version | 文件 / File | 大小 / Size | SHA-256 | 状态 / Status |
+| --- | --- | --- | --- | --- |
+| 1.0.1 | `DSH外部工具-1.0.1.exe` | 146,865,165 | `83C453C0F68BB683B11A555017FA335D853042C7830A087BA3658C719DE62695` | 已发布（tag `v1.0.1`），本地副本已清理 |
+| 1.1.0-beta1 | `DSH外部工具-1.1.0-beta1.exe` | 146,897,492 | `003D81AAD0BBB31F66A46DF844043E08AF460DAEBDFD3FCAB03F75D046E43959` | 本地测试包，已被 1.1.0 取代 |
+| 1.1.0-beta2 | `DSH外部工具-1.1.0-beta2.exe` | 146,897,492 | `499CB740CF23318FA9A11A1321C31BB4E121AE4A91BE7AAFF7FDC355D806BB6F` | 本地测试包，已被 1.1.0 取代 |
+| 1.1.0 | `dsh-external-tools-1.1.0.exe` | 146,897,492 | `2533BC3D479ECCD600C6131DA1DB60DE5CEA3733B6D21C476D68E97DF556F4A5` | 保留在 `releases/1.1.0/`（回滚用） |
+| 1.2.0-beta3 | `DSH外部工具-1.2.0-beta3.exe` | 147,328,616 | `43A338897462328F77C93847EB7FC8877D2FDCCC780A7ACC0B26D7EC6AE12D6F` | 保留在 `releases/1.2.0-beta3/`（在测） |
+
+约定 / Rules：
+
+- 新版本发布后，把上一版留在 `releases/<上一个版本>/` 作为回滚点，再删掉更早的目录。
+- 不再需要的历史版本，把它的版本号、文件名、大小和 SHA-256 加进上表后再删除。
+- `releases/` 不进 git；`docs/RELEASE-<版本>.md` 与 `CHANGELOG.md` 才是仓库里的发布记录。

@@ -10,6 +10,9 @@ namespace WpfShell
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+            FrameworkElement.LanguageProperty.OverrideMetadata(
+                typeof(FrameworkElement),
+                new FrameworkPropertyMetadata(System.Windows.Markup.XmlLanguage.GetLanguage("zh-CN")));
             ApplyLanguageDictionary();
 
             try
