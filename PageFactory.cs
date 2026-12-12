@@ -841,8 +841,8 @@ namespace WpfShell
             {
                 new RepairEntry
                 {
-                    Title = T("会话打不开 / 顺序错乱", "Conversation won’t open / order error"),
-                    Description = T("会话提示记录损坏或无法继续时，检查顺序错位的消息。选择工作区和会话，先预览再修复。", "When a conversation reports a broken record or cannot resume, check messages stored in the wrong order. Pick a workspace and conversation, preview, then repair."),
+                    Title = T("会话打不开 / 对话消失 / 顺序错乱", "Conversation won’t open / disappeared / order error"),
+                    Description = T("会话打不开、从列表里消失或消息顺序错乱时，检查日志的 seq 连续性、投递记录和 turn/step，确认后修复并复验。", "When a conversation will not open, disappears from the list, or shows events out of order, check its seq continuity, delivery markers and turn/step, then repair and re-validate."),
                     Open = delegate { OpenSessionRepair(controller); }
                 }
             };

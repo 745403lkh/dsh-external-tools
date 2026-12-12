@@ -205,6 +205,7 @@ namespace WpfShell
         public int Turn;
         public int Step;
         public string Reason;
+        public bool Repairable = true;
     }
 
     /// <summary>Read-only result of scanning one conversation log.</summary>
@@ -215,9 +216,43 @@ namespace WpfShell
         public int Events;
         public int DeveloperMessages;
         public bool CanRepair;
+        public bool Checksummed;
         public string Error;
         public List<SessionIssue> Issues = new List<SessionIssue>();
         public bool HasIssues { get { return Issues.Count > 0; } }
+    }
+
+    /// <summary>One `.bak-时间` copy of a session log found next to it.</summary>
+    public class SessionBackupInfo
+    {
+        public string Path;
+        public string FileName;
+        public DateTime Modified;
+        public long Bytes;
+        public bool Valid;
+        public int Events;
+        public string Error;
+
+        private static string FormatBytes(long bytes)
+        {
+            if (bytes < 1024) return bytes.ToString(CultureInfo.InvariantCulture) + " B";
+            if (bytes < 1024 * 1024) return (bytes / 1024.0).ToString("0.0", CultureInfo.InvariantCulture) + " KB";
+            return (bytes / (1024.0 * 1024.0)).ToString("0.0", CultureInfo.InvariantCulture) + " MB";
+        }
+
+        public string Display
+        {
+            get
+            {
+                string state = Valid
+                    ? Events.ToString(CultureInfo.InvariantCulture) + " 个事件"
+                    : (string.IsNullOrEmpty(Error) ? "无法检查" : "无法解析");
+                return Modified.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) +
+                       "  ·  " + FormatBytes(Bytes) + "  ·  " + state;
+            }
+        }
+
+        public override string ToString() { return Display; }
     }
 
     /// <summary>Result of a repair attempt. The original is left untouched on failure.</summary>
@@ -225,6 +260,7 @@ namespace WpfShell
     {
         public bool Success;
         public string BackupPath;
+        public string RestoredFrom;
         public int Repaired;
         public int Events;
         public string Error;
@@ -239,7 +275,8 @@ namespace WpfShell
         private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions
         {
             Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-            WriteIndented = false
+            WriteIndented = false,
+            TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver()
         };
 
         public static SessionScanResult Scan(string logPath)
@@ -250,9 +287,10 @@ namespace WpfShell
                 SessionLogData log = Load(logPath);
                 result.Frames = log.Frames;
                 result.Events = log.Events.Count;
+                result.Checksummed = log.Checksummed;
                 result.DeveloperMessages = log.Events.Count(e => IsDeveloperMessage(e));
                 result.Issues = FindIssues(log.Events);
-                result.CanRepair = result.Issues.Count > 0 && result.Issues.All(i => i.Reason != "no open step and no following step/start");
+                result.CanRepair = result.Issues.Count > 0 && result.Issues.All(i => i.Repairable);
             }
             catch (Exception error)
             {
@@ -272,16 +310,8 @@ namespace WpfShell
                 const int TailBytes = 4 * 1024 * 1024;
                 string userTitle = null;
                 string lastTitle = null;
-                foreach (byte[] frame in SplitFrames(SliceFromFirstFrame(ReadTail(logPath, TailBytes))))
+                foreach (string text in DecodeFrameTexts(ReadTail(logPath, TailBytes)))
                 {
-                    string text;
-                    try
-                    {
-                        using (Decompressor decompressor = new Decompressor())
-                            text = Encoding.UTF8.GetString(decompressor.Unwrap(frame).ToArray());
-                    }
-                    catch { continue; }
-
                     foreach (string line in text.Replace("\r\n", "\n").Split('\n'))
                     {
                         if (line.Length == 0) continue;
@@ -306,16 +336,8 @@ namespace WpfShell
                 if (lastTitle != null) return lastTitle;
 
                 const int PrefixBytes = 1024 * 1024;
-                foreach (byte[] frame in SplitFrames(ReadHead(logPath, PrefixBytes)))
+                foreach (string text in DecodeFrameTexts(ReadHead(logPath, PrefixBytes)))
                 {
-                    string text;
-                    try
-                    {
-                        using (Decompressor decompressor = new Decompressor())
-                            text = Encoding.UTF8.GetString(decompressor.Unwrap(frame).ToArray());
-                    }
-                    catch { break; }
-
                     foreach (string line in text.Replace("\r\n", "\n").Split('\n'))
                     {
                         if (line.Length == 0) continue;
@@ -347,22 +369,6 @@ namespace WpfShell
             if (title.Length == 0) return null;
             if (title.Length > 80) title = title.Substring(0, 80) + "…";
             return title;
-        }
-
-        private static byte[] SliceFromFirstFrame(byte[] raw)
-        {
-            if (raw == null || raw.Length < 4) return raw ?? Array.Empty<byte>();
-            for (int i = 0; i + 4 <= raw.Length; i++)
-            {
-                if (raw[i] == 0x28 && raw[i + 1] == 0xB5 && raw[i + 2] == 0x2F && raw[i + 3] == 0xFD)
-                {
-                    if (i == 0) return raw;
-                    byte[] sliced = new byte[raw.Length - i];
-                    Buffer.BlockCopy(raw, i, sliced, 0, sliced.Length);
-                    return sliced;
-                }
-            }
-            return raw;
         }
 
         private static byte[] ReadTail(string path, int count)
@@ -443,18 +449,17 @@ namespace WpfShell
                     return result;
                 }
 
-                List<JsonObject> repaired = Reorder(log.Events);
-                Renumber(repaired);
+                if (issues.Any(i => !i.Repairable))
+                    throw new InvalidDataException(issues.First(i => !i.Repairable).Reason + "，无法安全自动修复。");
+
+                List<JsonObject> repaired = log.Events;
+                FixDeveloperSteps(repaired);
+                RenumberAndRemap(repaired);
 
                 temporary = Path.Combine(Path.GetDirectoryName(logPath) ?? ".", ".session-repair-" + Guid.NewGuid().ToString("N") + ".tmp");
                 WriteFrames(temporary, repaired);
 
-                SessionScanResult verification = Scan(temporary);
-                if (verification.Error != null || verification.HasIssues)
-                {
-                    throw new InvalidDataException("修复后的日志没有通过复验：" +
-                        (verification.Error ?? (verification.Issues.Count + " 个问题仍然存在")));
-                }
+                Verify(temporary);
 
                 if (createBackup)
                 {
@@ -483,31 +488,272 @@ namespace WpfShell
             return result;
         }
 
+        /// <summary>Lists the `.bak-时间` copies that sit next to a session log, newest first.</summary>
+        public static List<SessionBackupInfo> ListBackups(string logPath)
+        {
+            List<SessionBackupInfo> result = new List<SessionBackupInfo>();
+            string directory = Path.GetDirectoryName(logPath);
+            if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory)) return result;
+
+            string prefix = Path.GetFileName(logPath) + ".bak-";
+            string[] files;
+            try { files = Directory.GetFiles(directory, prefix + "*"); }
+            catch { return result; }
+
+            foreach (string file in files)
+            {
+                FileInfo info;
+                try { info = new FileInfo(file); }
+                catch { continue; }
+                SessionBackupInfo backup = new SessionBackupInfo
+                {
+                    Path = file,
+                    FileName = info.Name,
+                    Modified = ParseBackupTime(info.Name, prefix) ?? info.LastWriteTime,
+                    Bytes = info.Length
+                };
+                try
+                {
+                    SessionLogData data = Load(file);
+                    backup.Valid = true;
+                    backup.Events = data.Events.Count;
+                }
+                catch (Exception error)
+                {
+                    backup.Valid = false;
+                    backup.Error = error.Message;
+                }
+                result.Add(backup);
+            }
+            result.Sort((a, b) => b.Modified.CompareTo(a.Modified));
+            return result;
+        }
+
+        private static DateTime? ParseBackupTime(string name, string prefix)
+        {
+            if (!name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return null;
+            string suffix = name.Substring(prefix.Length);
+            DateTime parsed;
+            if (DateTime.TryParseExact(suffix, "yyyyMMdd-HHmmss", CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out parsed))
+                return parsed;
+            return null;
+        }
+
+        /// <summary>
+        /// Restores one backup over the session log. The current log is kept as another
+        /// `.bak-时间` copy first, so a restore can itself be undone.
+        /// </summary>
+        public static SessionRepairResult RestoreBackup(string logPath, string backupPath)
+        {
+            SessionRepairResult result = new SessionRepairResult { Success = false };
+            string temporary = null;
+            try
+            {
+                string directory = Path.GetDirectoryName(Path.GetFullPath(logPath));
+                string backupDirectory = Path.GetDirectoryName(Path.GetFullPath(backupPath));
+                if (directory == null || !string.Equals(directory, backupDirectory, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("备份必须和当前日志在同一个会话目录里。");
+                if (!File.Exists(backupPath))
+                    throw new FileNotFoundException("备份文件不存在：" + backupPath);
+
+                SessionScanResult check = Scan(backupPath);
+                if (check.Error != null)
+                    throw new InvalidDataException("这个备份本身无法解析：" + check.Error);
+
+                string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+                string safety = logPath + ".bak-" + stamp;
+                int index = 1;
+                while (File.Exists(safety))
+                {
+                    safety = logPath + ".bak-" + stamp + "-" + index.ToString(CultureInfo.InvariantCulture);
+                    index++;
+                }
+                if (File.Exists(logPath))
+                {
+                    File.Copy(logPath, safety, false);
+                    result.BackupPath = safety;
+                }
+
+                temporary = Path.Combine(directory, ".session-restore-" + Guid.NewGuid().ToString("N") + ".tmp");
+                File.Copy(backupPath, temporary, true);
+
+                File.Move(temporary, logPath, true);
+                temporary = null;
+                result.Success = true;
+                result.RestoredFrom = backupPath;
+                result.Events = check.Events;
+                result.Repaired = check.Issues.Count;
+            }
+            catch (Exception error)
+            {
+                result.Error = error.Message;
+            }
+            finally
+            {
+                if (temporary != null && File.Exists(temporary))
+                {
+                    try { File.Delete(temporary); } catch { }
+                }
+            }
+            return result;
+        }
+
         private sealed class SessionLogData
         {
             public int Frames;
+            public bool Checksummed;
             public List<JsonObject> Events;
+        }
+
+        private sealed class FrameInfo
+        {
+            public int Start;
+            public int End;
+            public bool Checksummed;
+        }
+
+        /// <summary>
+        /// Walks the concatenated zstd frame container structurally, exactly like
+        /// DSH's scanZstdFrames: magic, frame header, block headers, optional
+        /// checksum. Never searches for magic bytes inside compressed payloads.
+        /// </summary>
+        private static List<FrameInfo> ScanFrames(byte[] raw, out int tornStart)
+        {
+            List<FrameInfo> frames = new List<FrameInfo>();
+            tornStart = -1;
+            int pos = 0;
+            while (pos < raw.Length)
+            {
+                if (raw.Length - pos < 5)
+                {
+                    tornStart = pos;
+                    break;
+                }
+                if (raw[pos] != 0x28 || raw[pos + 1] != 0xB5 || raw[pos + 2] != 0x2F || raw[pos + 3] != 0xFD)
+                    throw new InvalidDataException("不是有效的 zstd 帧序列（位置 " + pos + " 不是帧起始）。");
+
+                byte descriptor = raw[pos + 4];
+                bool singleSegment = (descriptor & 0x20) != 0;
+                bool hasChecksum = (descriptor & 0x04) != 0;
+                int dictFlag = descriptor & 0x03;
+                int contentSizeFlag = (descriptor >> 6) & 0x03;
+
+                int cursor = pos + 5;
+                if (!singleSegment) cursor += 1;
+                if (dictFlag == 1) cursor += 1;
+                else if (dictFlag == 2) cursor += 2;
+                else if (dictFlag == 3) cursor += 4;
+                if (contentSizeFlag == 0) { if (singleSegment) cursor += 1; }
+                else if (contentSizeFlag == 1) cursor += 2;
+                else if (contentSizeFlag == 2) cursor += 4;
+                else cursor += 8;
+
+                if (cursor > raw.Length)
+                {
+                    tornStart = pos;
+                    break;
+                }
+
+                bool complete = true;
+                int end = cursor;
+                while (true)
+                {
+                    if (end + 3 > raw.Length) { complete = false; break; }
+                    int blockHeader = raw[end] | (raw[end + 1] << 8) | (raw[end + 2] << 16);
+                    bool lastBlock = (blockHeader & 1) != 0;
+                    int blockType = (blockHeader >> 1) & 0x03;
+                    int blockSize = blockHeader >> 3;
+                    end += 3;
+                    int payload = blockType == 1 ? 1 : blockSize;
+                    if (end + payload > raw.Length) { complete = false; break; }
+                    end += payload;
+                    if (lastBlock) break;
+                }
+
+                if (!complete)
+                {
+                    tornStart = pos;
+                    break;
+                }
+
+                if (hasChecksum)
+                {
+                    if (end + 4 > raw.Length)
+                    {
+                        tornStart = pos;
+                        break;
+                    }
+                    end += 4;
+                }
+
+                frames.Add(new FrameInfo { Start = pos, End = end, Checksummed = hasChecksum });
+                pos = end;
+            }
+            return frames;
+        }
+
+        private static string DecodeFrame(byte[] raw, FrameInfo frame)
+        {
+            using (Decompressor decompressor = new Decompressor())
+            {
+                byte[] slice = new byte[frame.End - frame.Start];
+                Buffer.BlockCopy(raw, frame.Start, slice, 0, slice.Length);
+                return Encoding.UTF8.GetString(decompressor.Unwrap(slice).ToArray());
+            }
+        }
+
+        /// <summary>Decodes every complete frame, starting at the first frame magic.</summary>
+        private static List<string> DecodeFrameTexts(byte[] raw)
+        {
+            List<string> texts = new List<string>();
+            int first = -1;
+            for (int i = 0; i + 4 <= raw.Length; i++)
+            {
+                if (raw[i] == 0x28 && raw[i + 1] == 0xB5 && raw[i + 2] == 0x2F && raw[i + 3] == 0xFD)
+                {
+                    first = i;
+                    break;
+                }
+            }
+            if (first < 0) return texts;
+
+            byte[] slice = new byte[raw.Length - first];
+            Buffer.BlockCopy(raw, first, slice, 0, slice.Length);
+            int torn;
+            foreach (FrameInfo frame in ScanFrames(slice, out torn))
+            {
+                try { texts.Add(DecodeFrame(slice, frame)); }
+                catch { break; }
+            }
+            return texts;
         }
 
         private static SessionLogData Load(string path)
         {
             byte[] raw = File.ReadAllBytes(path);
-            List<byte[]> frames = SplitFrames(raw);
-            StringBuilder text = new StringBuilder();
+            int tornStart;
+            List<FrameInfo> frames = ScanFrames(raw, out tornStart);
+            if (frames.Count == 0)
+                throw new InvalidDataException("日志里没有完整的 zstd 帧。");
 
-            using (Decompressor decompressor = new Decompressor())
+            StringBuilder text = new StringBuilder();
+            bool checksummed = true;
+            for (int i = 0; i < frames.Count; i++)
             {
-                for (int i = 0; i < frames.Count; i++)
+                try
                 {
-                    byte[] frame;
-                    try { frame = decompressor.Unwrap(frames[i]).ToArray(); }
-                    catch (Exception error)
-                    {
-                        throw new InvalidDataException("第 " + (i + 1) + " 个 zstd 帧无法解压：" + error.Message);
-                    }
-                    text.Append(Encoding.UTF8.GetString(frame));
+                    text.Append(DecodeFrame(raw, frames[i]));
                 }
+                catch (Exception error)
+                {
+                    throw new InvalidDataException("第 " + (i + 1) + " 个 zstd 帧无法解压：" + error.Message);
+                }
+                checksummed = checksummed && frames[i].Checksummed;
             }
+
+            if (tornStart >= 0)
+                throw new InvalidDataException("日志末尾有一段不完整的 zstd 帧（可能在写入时中断）。请先让 DSH 打开一次该会话完成尾部恢复，再修复。");
 
             string[] lines = text.ToString().Replace("\r\n", "\n").Split('\n');
             List<JsonObject> events = new List<JsonObject>();
@@ -522,77 +768,69 @@ namespace WpfShell
                 events.Add(obj);
             }
 
-            return new SessionLogData { Frames = frames.Count, Events = events };
-        }
-
-        private static List<byte[]> SplitFrames(byte[] raw)
-        {
-            const byte zstdMagic0 = 0x28;
-            const byte zstdMagic1 = 0xB5;
-            const byte zstdMagic2 = 0x2F;
-            const byte zstdMagic3 = 0xFD;
-            List<int> starts = new List<int>();
-            for (int i = 0; i + 4 <= raw.Length; i++)
-            {
-                if (raw[i] == zstdMagic0 && raw[i + 1] == zstdMagic1 &&
-                    raw[i + 2] == zstdMagic2 && raw[i + 3] == zstdMagic3)
-                    starts.Add(i);
-            }
-            if (starts.Count == 0 || starts[0] != 0)
-                throw new InvalidDataException("不是有效的 zstd 帧序列。");
-
-            List<byte[]> frames = new List<byte[]>(starts.Count);
-            for (int i = 0; i < starts.Count; i++)
-            {
-                int end = i + 1 < starts.Count ? starts[i + 1] : raw.Length;
-                byte[] frame = new byte[end - starts[i]];
-                Buffer.BlockCopy(raw, starts[i], frame, 0, frame.Length);
-                frames.Add(frame);
-            }
-            return frames;
+            return new SessionLogData { Frames = frames.Count, Checksummed = checksummed, Events = events };
         }
 
         private static List<SessionIssue> FindIssues(List<JsonObject> events)
         {
+            if (events.Count == 0) throw new InvalidDataException("日志里没有任何记录。");
+            if (GetType(events[0]) != "session")
+                throw new InvalidDataException("第一条记录不是会话头（session）。");
+
             List<SessionIssue> issues = new List<SessionIssue>();
+            JsonObject header = events[0];
+            if (header.ContainsKey("seq"))
+                issues.Add(new SessionIssue
+                {
+                    Index = 0,
+                    Seq = ReadInt(header, "seq"),
+                    Type = "header",
+                    Reason = "会话头带了 seq 字段（DSH 不写这个字段）"
+                });
+
+            int mismatched = 0;
+            int firstIndex = -1, firstExpected = -1, firstActual = -1;
+            for (int i = 1; i < events.Count; i++)
+            {
+                int expected = i - 1;
+                int seq = ReadInt(events[i], "seq");
+                if (seq != expected)
+                {
+                    mismatched++;
+                    if (firstIndex < 0)
+                    {
+                        firstIndex = i;
+                        firstExpected = expected;
+                        firstActual = seq;
+                    }
+                }
+            }
+            if (mismatched > 0)
+                issues.Add(new SessionIssue
+                {
+                    Index = firstIndex,
+                    Seq = firstActual,
+                    Type = "seq",
+                    Reason = "seq 必须等于事件位置：共 " + mismatched + " 条不符（第 " + firstExpected +
+                             " 个事件的 seq 是 " + (firstActual < 0 ? "缺失" : firstActual.ToString()) + "）"
+                });
+
             int openTurn = 0;
             int openStep = 0;
-            int lastSeq = int.MinValue;
-
-            for (int i = 0; i < events.Count; i++)
+            for (int i = 1; i < events.Count; i++)
             {
                 JsonObject evt = events[i];
+                string type = GetType(evt);
                 int seq = ReadInt(evt, "seq");
-                if (seq <= lastSeq)
-                {
-                    issues.Add(new SessionIssue
-                    {
-                        Index = i,
-                        Seq = seq,
-                        Type = "seq",
-                        Turn = openTurn,
-                        Step = openStep,
-                        Reason = "seq 不是单调递增（上一条 " + lastSeq + "）"
-                    });
-                }
-                else
-                {
-                    lastSeq = seq;
-                }
+                JsonObject data = evt["data"] as JsonObject;
 
                 if (IsDeveloperMessage(evt))
                 {
-                    JsonObject data = evt["data"] as JsonObject;
                     int turn = data == null ? -1 : ReadInt(data, "turn");
                     int step = data == null ? -1 : ReadInt(data, "step");
-                    if (data == null || turn != openTurn || step != openStep || openTurn == 0 || openStep == 0)
+                    if (data == null || turn <= 0 || step <= 0)
                     {
                         int nextStep = FindNextStepStart(events, i + 1);
-                        string reason = data == null
-                            ? "developer/message 没有 data 对象"
-                            : (openStep > 0
-                                ? "developer/message 的 turn/step 是 " + turn + "/" + step + "，当前打开的是 " + openTurn + "/" + openStep
-                                : (nextStep >= 0 ? "developer/message 落在 step 之外" : "no open step and no following step/start"));
                         issues.Add(new SessionIssue
                         {
                             Index = i,
@@ -600,83 +838,99 @@ namespace WpfShell
                             Type = "developer/message",
                             Turn = turn,
                             Step = step,
-                            Reason = reason
+                            Repairable = data != null && (openStep > 0 || nextStep >= 0),
+                            Reason = data == null
+                                ? "developer/message 没有 data 对象"
+                                : "developer/message 的 turn/step 无效（" + turn + "/" + step + "）"
                         });
                     }
                 }
 
+                if (type == "session-log-deepseek/delivery-accepted" && data != null)
+                {
+                    int version = ReadInt(data, "sessionFormatVersion");
+                    if (version < 0) version = 0;
+                    if (version == 4)
+                    {
+                        int through = ReadInt(data, "throughSeq");
+                        if (through < 0 || through >= seq)
+                            issues.Add(new SessionIssue
+                            {
+                                Index = i,
+                                Seq = seq,
+                                Type = "delivery",
+                                Reason = "投递标记的 throughSeq 必须早于它自己（事件 seq " + seq + "，throughSeq " +
+                                         (through < 0 ? "缺失" : through.ToString()) + "）"
+                            });
+                    }
+                }
+
+                CollectReferenceIssues(evt, i, seq, issues);
                 UpdateState(evt, ref openTurn, ref openStep);
             }
             return issues;
         }
 
-        private static List<JsonObject> Reorder(List<JsonObject> events)
+        /// <summary>
+        /// Seq references stored inside event payloads must point at an earlier event.
+        /// DSH validates them (compaction ranges, titles, command sources, headerSeq).
+        /// </summary>
+        private static void CollectReferenceIssues(JsonObject evt, int index, int seq, List<SessionIssue> issues)
         {
-            List<JsonObject> result = new List<JsonObject>(events.Count);
-            Dictionary<int, List<JsonObject>> pending = new Dictionary<int, List<JsonObject>>();
-            int openTurn = 0;
-            int openStep = 0;
+            JsonObject data = evt["data"] as JsonObject;
+            if (data == null) return;
 
-            for (int i = 0; i < events.Count; i++)
+            List<int> refs = ReadSeqReferences(evt, data);
+            foreach (int reference in refs)
             {
-                JsonObject evt = events[i];
-                bool moved = false;
-
-                if (IsDeveloperMessage(evt))
+                if (reference < 0 || reference >= seq)
                 {
-                    JsonObject data = evt["data"] as JsonObject;
-                    int turn = data == null ? -1 : ReadInt(data, "turn");
-                    int step = data == null ? -1 : ReadInt(data, "step");
-                    if (data == null || turn != openTurn || step != openStep || openTurn == 0 || openStep == 0)
+                    issues.Add(new SessionIssue
                     {
-                        if (data == null)
-                            throw new InvalidDataException("developer/message 没有 data 对象，无法安全修复。");
-
-                        if (openTurn > 0 && openStep > 0)
-                        {
-                            data["turn"] = openTurn;
-                            data["step"] = openStep;
-                        }
-                        else
-                        {
-                            int nextStep = FindNextStepStart(events, i + 1);
-                            if (nextStep < 0)
-                                throw new InvalidDataException("developer/message 后面没有 step/start，无法安全修复。");
-                            JsonObject nextData = events[nextStep]["data"] as JsonObject;
-                            if (nextData == null)
-                                throw new InvalidDataException("后续 step/start 没有 data 对象，无法安全修复。");
-                            data["turn"] = ReadInt(nextData, "turn");
-                            data["step"] = ReadInt(nextData, "step");
-                            List<JsonObject> list;
-                            if (!pending.TryGetValue(nextStep, out list))
-                            {
-                                list = new List<JsonObject>();
-                                pending[nextStep] = list;
-                            }
-                            list.Add(evt);
-                            moved = true;
-                        }
-                    }
+                        Index = index,
+                        Seq = seq,
+                        Type = "reference",
+                        Reason = "事件引用了 " + (reference < 0 ? "无效" : reference.ToString()) + " 号事件，但它必须早于自己（" + seq + "）"
+                    });
+                    return;
                 }
-
-                if (!moved) result.Add(evt);
-
-                if (GetType(evt) == "step/start")
-                {
-                    List<JsonObject> movedEvents;
-                    if (pending.TryGetValue(i, out movedEvents))
-                    {
-                        result.AddRange(movedEvents);
-                        pending.Remove(i);
-                    }
-                }
-
-                UpdateState(evt, ref openTurn, ref openStep);
             }
+        }
 
-            if (pending.Count > 0)
-                throw new InvalidDataException("仍有 developer/message 无法放置。");
-            return result;
+        private static List<int> ReadSeqReferences(JsonObject evt, JsonObject data)
+        {
+            List<int> refs = new List<int>();
+            string type = GetType(evt);
+
+            if (type == "session/title" || type == "session/title-llm-request")
+                AddSeqArray(refs, data["messageSeqs"]);
+
+            if (type == "command/done" && data.ContainsKey("sourceEventSeq"))
+                refs.Add(ReadInt(data, "sourceEventSeq"));
+
+            if (type == "compaction/summary" || type == "compaction/prune")
+            {
+                AddSeqArray(refs, data["shadowedSeqs"]);
+                JsonObject range = data["shadowedRange"] as JsonObject;
+                if (range != null)
+                {
+                    refs.Add(ReadInt(range, "start"));
+                    refs.Add(ReadInt(range, "end"));
+                }
+            }
+            return refs;
+        }
+
+        private static void AddSeqArray(List<int> refs, JsonNode node)
+        {
+            JsonArray array = node as JsonArray;
+            if (array == null) return;
+            foreach (JsonNode item in array)
+            {
+                JsonValue value = item as JsonValue;
+                int number;
+                if (value != null && value.TryGetValue(out number)) refs.Add(number);
+            }
         }
 
         private static int FindNextStepStart(List<JsonObject> events, int start)
@@ -688,20 +942,177 @@ namespace WpfShell
             return -1;
         }
 
-        private static void Renumber(List<JsonObject> events)
+        /// <summary>
+        /// DSH requires event.seq to equal the event's position (dense, 0-based after the
+        /// header) and the header to carry no seq at all. Renumbering therefore also has to
+        /// remap every seq reference stored inside payloads.
+        /// </summary>
+        private static int RenumberAndRemap(List<JsonObject> events)
         {
-            for (int i = 0; i < events.Count; i++)
+            Dictionary<int, int> oldToNew = new Dictionary<int, int>();
+            for (int i = 1; i < events.Count; i++)
             {
-                events[i]["seq"] = i + 1;
+                int old = ReadInt(events[i], "seq");
+                if (old >= 0 && !oldToNew.ContainsKey(old)) oldToNew[old] = i - 1;
             }
-            foreach (JsonObject evt in events)
+
+            int changed = 0;
+            for (int i = 1; i < events.Count; i++)
             {
-                if (GetType(evt) == "session-log-deepseek/delivery-accepted")
+                JsonObject evt = events[i];
+                int own = i - 1;
+                JsonObject data = evt["data"] as JsonObject;
+                if (data != null) RemapReferences(evt, data, own, oldToNew);
+                if (ReadInt(evt, "seq") != own)
                 {
-                    JsonObject data = evt["data"] as JsonObject;
-                    if (data != null) data["throughSeq"] = events.Count;
+                    evt["seq"] = own;
+                    changed++;
                 }
             }
+
+            if (events[0].ContainsKey("seq"))
+            {
+                events[0].Remove("seq");
+                changed++;
+            }
+            return changed;
+        }
+
+        private static int MapReference(int reference, int own, Dictionary<int, int> oldToNew)
+        {
+            int mapped;
+            if (!oldToNew.TryGetValue(reference, out mapped)) mapped = reference;
+            if (mapped >= own) mapped = own - 1;
+            if (mapped < 0) mapped = 0;
+            return mapped;
+        }
+
+        private static void RemapReferences(JsonObject evt, JsonObject data, int own, Dictionary<int, int> oldToNew)
+        {
+            string type = GetType(evt);
+
+            if (type == "session-log-deepseek/delivery-accepted")
+            {
+                int old = ReadInt(data, "throughSeq");
+                if (old >= 0)
+                {
+                    int mapped = MapReference(old, own, oldToNew);
+                    if (mapped >= own) mapped = own - 1;
+                    if (mapped < 0) mapped = 0;
+                    if (mapped != old) data["throughSeq"] = mapped;
+                }
+            }
+
+            if (type == "session/title" || type == "session/title-llm-request")
+            {
+                JsonArray array = data["messageSeqs"] as JsonArray;
+                if (array != null)
+                {
+                    JsonArray mappedArray = new JsonArray();
+                    foreach (JsonNode item in array)
+                    {
+                        JsonValue value = item as JsonValue;
+                        int number;
+                        if (value == null || !value.TryGetValue(out number)) continue;
+                        mappedArray.Add(MapReference(number, own, oldToNew));
+                    }
+                    data["messageSeqs"] = mappedArray;
+                }
+            }
+
+            if (type == "developer/message" && data.ContainsKey("headerSeq"))
+            {
+                int old = ReadInt(data, "headerSeq");
+                int mapped = MapReference(old, own, oldToNew);
+                if (mapped >= own)
+                {
+                    // Without tool additions DSH requires the field to be absent.
+                    data.Remove("headerSeq");
+                }
+                else
+                {
+                    data["headerSeq"] = mapped;
+                }
+            }
+
+            if (type == "command/done" && data.ContainsKey("sourceEventSeq"))
+                data["sourceEventSeq"] = MapReference(ReadInt(data, "sourceEventSeq"), own, oldToNew);
+
+            if (type == "compaction/summary" || type == "compaction/prune")
+            {
+                JsonArray shadowed = data["shadowedSeqs"] as JsonArray;
+                if (shadowed != null)
+                {
+                    JsonArray mappedArray = new JsonArray();
+                    foreach (JsonNode item in shadowed)
+                    {
+                        JsonValue value = item as JsonValue;
+                        int number;
+                        if (value == null || !value.TryGetValue(out number)) continue;
+                        mappedArray.Add(MapReference(number, own, oldToNew));
+                    }
+                    data["shadowedSeqs"] = mappedArray;
+                }
+
+                JsonObject range = data["shadowedRange"] as JsonObject;
+                if (range != null)
+                {
+                    int start = MapReference(ReadInt(range, "start"), own, oldToNew);
+                    int end = MapReference(ReadInt(range, "end"), own, oldToNew);
+                    if (end < start) end = start;
+                    range["start"] = start;
+                    range["end"] = end;
+                }
+            }
+        }
+
+        /// <summary>Only fills developer/message turn/step when they are missing or non-positive.</summary>
+        private static void FixDeveloperSteps(List<JsonObject> events)
+        {
+            int openTurn = 0;
+            int openStep = 0;
+            for (int i = 1; i < events.Count; i++)
+            {
+                JsonObject evt = events[i];
+                if (IsDeveloperMessage(evt))
+                {
+                    JsonObject data = evt["data"] as JsonObject;
+                    if (data == null) throw new InvalidDataException("developer/message 没有 data 对象，无法安全修复。");
+                    int turn = ReadInt(data, "turn");
+                    int step = ReadInt(data, "step");
+                    if (turn <= 0 || step <= 0)
+                    {
+                        if (openStep > 0)
+                        {
+                            data["turn"] = openTurn;
+                            data["step"] = openStep;
+                        }
+                        else
+                        {
+                            int next = FindNextStepStart(events, i + 1);
+                            if (next < 0)
+                                throw new InvalidDataException("developer/message 前面没有打开的 step，后面也没有 step/start，无法安全修复。");
+                            JsonObject nextData = events[next]["data"] as JsonObject;
+                            if (nextData == null)
+                                throw new InvalidDataException("后续 step/start 没有 data 对象，无法安全修复。");
+                            data["turn"] = ReadInt(nextData, "turn");
+                            data["step"] = ReadInt(nextData, "step");
+                        }
+                    }
+                }
+                UpdateState(evt, ref openTurn, ref openStep);
+            }
+        }
+
+        /// <summary>Re-reads the rewritten log and applies the same rules DSH applies on open.</summary>
+        private static void Verify(string path)
+        {
+            SessionLogData log = Load(path);
+            if (!log.Checksummed)
+                throw new InvalidDataException("修复后的日志帧缺少 zstd 校验和。");
+            List<SessionIssue> issues = FindIssues(log.Events);
+            if (issues.Count > 0)
+                throw new InvalidDataException("修复后的日志没有通过复验：" + issues[0].Reason);
         }
 
         private static void WriteFrames(string path, List<JsonObject> events)
@@ -709,6 +1120,8 @@ namespace WpfShell
             using (FileStream stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             using (Compressor compressor = new Compressor(3))
             {
+                // DSH writes one checksummed frame per batch; keep the same physical encoding.
+                compressor.SetParameter(ZstdSharp.Unsafe.ZSTD_cParameter.ZSTD_c_checksumFlag, 1);
                 foreach (JsonObject evt in events)
                 {
                     string line = evt.ToJsonString(JsonOptions) + "\n";

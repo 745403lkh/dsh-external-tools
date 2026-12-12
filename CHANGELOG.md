@@ -1,5 +1,46 @@
 # 更新日志 / Changelog
 
+## [1.2.0-beta4] - 2026-12-12
+
+修复 beta3 会话修复功能的严重缺陷：修完的日志不符合 DSH 的 V4 校验，DSH 打开时报“不是 dense / 投递记录非法”，会话会从列表里消失。beta4 同时把“对话消失”纳入可修复范围。当前仍为本地测试包，未发布到 GitHub / npm。
+
+### 中文
+
+**修复**
+- 不再把会话头当成第 1 条事件：会话头不写 `seq`，事件 `seq` 从 0 开始连续编号（DSH 要求 `seq` 等于事件位置）
+- `session-log-deepseek/delivery-accepted` 的 `throughSeq` 按旧→新 seq 映射重写，并保证早于标记自身，不再统一写成事件总数
+- 重写日志时 zstd 帧带校验和，与 DSH 自己的写法一致
+- 复验改为按 DSH 的真实规则：会话头字段、`seq` 连续、`throughSeq` 早于标记、引用序号早于自身、`developer/message` 的 turn/step 为正
+- 帧解析改为按帧结构逐帧遍历，不再在压缩数据里搜索魔数（避免误截断）
+
+**新增**
+- 「会话打不开 / 对话消失 / 顺序错乱」：可识别并修复 seq 断号/重复/整体偏移、投递记录错误、引用序号错误（标题 `messageSeqs`、`command/done.sourceEventSeq`、压缩区间）
+- 修复工具内置「从备份恢复」：列出会话目录下的 `.bak-时间` 备份（显示时间、大小、事件数），一键回滚；恢复前会把当前日志另存为新的 `.bak-时间`，所以恢复本身也能撤回
+- 扫描结果显示帧数、校验和状态和问题类型，修复前后都能复验
+- 修复仍只调整编号与无效的 turn/step，不改用户、助手、工具内容；失败不覆盖原日志
+
+**说明**
+- 修复会重写 `seq` 和投递记录，属于破坏性操作，务必保留自动生成的 `.bak-时间` 备份；建议先退出 DSH
+- 日志末尾有被中断的 zstd 帧时拒绝修复，先让 DSH 打开一次完成尾部恢复
+
+### English
+
+Fixes a serious defect in the beta3 session repair: the rewritten logs violated DSH's V4 validation ("event is not dense" / invalid delivery marker), so DSH rejected the session and it disappeared from the list. beta4 also makes "conversation disappeared" a repairable case. Still a local test build.
+
+**Fixed**
+- The session header is no longer treated as event 0: the header carries no `seq`, and event `seq` is dense from 0 (DSH requires `seq` to equal the event position)
+- `session-log-deepseek/delivery-accepted` `throughSeq` is remapped through the old→new seq table and stays before its own marker, instead of being overwritten with the event count
+- Rewritten zstd frames now carry a checksum, matching what DSH writes
+- Verification now applies DSH's real rules: header fields, dense `seq`, `throughSeq` before its marker, references before their own event, positive developer turn/step
+- Frame parsing walks the zstd frame structure instead of searching for magic bytes inside compressed data
+
+**Added**
+- "Conversation won’t open / disappeared / order error" now repairs seq gaps, duplicates and offsets, delivery markers, and seq references (title `messageSeqs`, `command/done.sourceEventSeq`, compaction ranges)
+- Built-in "restore from backup": lists the `.bak-<time>` copies next to the session (time, size, event count) and rolls back in one click; the current log is first saved as another `.bak-<time>`, so a restore can be undone
+- Scan reports frame count, checksum state and issue types; both scan and post-repair verification run the same rules
+- Repair still never touches user, assistant or tool content, and a failed repair never overwrites the log
+
+
 ## [1.2.0-beta3] - 2026-12-06
 
 对比上一正式版 1.1.0：修复工具新增会话日志检查与修复，并修正会话标题、滚动和中文字形。当前为本地测试包，未发布到 GitHub / npm。
