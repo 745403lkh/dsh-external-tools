@@ -13,7 +13,8 @@ Old packages removed from the workspace are listed below with their hashes, so a
 | 1.1.0-beta2 | `DSH外部工具-1.1.0-beta2.exe` | 146,897,492 | `499CB740CF23318FA9A11A1321C31BB4E121AE4A91BE7AAFF7FDC355D806BB6F` | 本地测试包，已被 1.1.0 取代 |
 | 1.1.0 | `dsh-external-tools-1.1.0.exe` | 146,897,492 | `2533BC3D479ECCD600C6131DA1DB60DE5CEA3733B6D21C476D68E97DF556F4A5` | 保留在 `releases/1.1.0/`（回滚用） |
 | 1.2.0-beta3 | `DSH外部工具-1.2.0-beta3.exe` | 147,328,616 | `43A338897462328F77C93847EB7FC8877D2FDCCC780A7ACC0B26D7EC6AE12D6F` | 会话修复会写坏日志，已由 beta4 取代并清理 |
-| 1.2.0-beta4 | `DSH外部工具-1.2.0-beta4.exe` | 147,340,904 | `9FD1A21FBC3344763DA037A3A830F7F27D9E21A37701F9FCE49398EE61FAFAC4` | 保留在 `releases/1.2.0-beta4/`（在测） |
+| 1.2.0-beta4 | `DSH外部工具-1.2.0-beta4.exe` | 147,340,904 | `9FD1A21FBC3344763DA037A3A830F7F27D9E21A37701F9FCE49398EE61FAFAC4` | 适配 DSH 0.2.2 的最后一份，已由 beta5 取代并清理 |
+| 1.2.0-beta5 | `DSH外部工具-1.2.0-beta5.exe` | 147,340,904 | `69F8D260140DC6180D4D96625FA8B915FD73D8D66C455767B54F7CC0741969C3` | 适配 DSH 0.3.0-rc.1，保留在 `releases/1.2.0-beta5/`（在测） |
 
 约定 / Rules：
 

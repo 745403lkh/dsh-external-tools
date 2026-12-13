@@ -16,7 +16,7 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyProduct("dsh-external-tools")]
 [assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
 [assembly: System.Reflection.AssemblyFileVersion("1.2.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.2.0-beta4")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.2.0-beta5")]
 
 namespace DshExternalTools
 {
@@ -84,8 +84,8 @@ namespace DshExternalTools
 
     internal static class Program
     {
-        public const string Version = "1.2.0-beta4";
-        public const string DisplayVersion = "1.2.0 beta4";
+        public const string Version = "1.2.0-beta5";
+        public const string DisplayVersion = "1.2.0 beta5";
 
 #if !WPF_SHELL
         [STAThread]
@@ -1422,6 +1422,81 @@ namespace DshExternalTools
             {
                 items.Add(Item("OK", "DSH 可执行文件", dshExe));
             }
+
+            string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            string desktopDir = Path.Combine(appData, "@deepseek-ai", "dsh-desktop");
+
+            if (string.IsNullOrEmpty(DshEnvironment.InstalledVersion))
+            {
+                items.Add(Item("WARN", "DSH 版本", "无法读取安装版本"));
+            }
+            else
+            {
+                items.Add(Item("OK", "DSH 版本", DshEnvironment.InstalledVersion + " · " +
+                    DshEnvironment.StateText + "（本工具验证到 " + DshEnvironment.SupportedLabel + "）"));
+            }
+
+            string desktopSettings = Path.Combine(desktopDir, "desktop", "settings.json");
+            if (File.Exists(desktopSettings))
+            {
+                items.Add(Item("OK", "桌面设置", "desktop\\settings.json 存在（" + new FileInfo(desktopSettings).Length + " B）"));
+            }
+            else
+            {
+                items.Add(Item("INFO", "桌面设置", "desktop\\settings.json 不存在；0.3 首次启动后会生成"));
+            }
+
+            string cookies = Path.Combine(desktopDir, "Network", "Cookies");
+            if (File.Exists(cookies))
+            {
+                long cookieBytes = new FileInfo(cookies).Length;
+                if (cookieBytes > 1024 * 1024)
+                {
+                    items.Add(Item("WARN", "认证 Cookie 库", cookieBytes + " B；旧版 DSH 累积 dsh-auth-* Cookie 会报 " +
+                        "Web authentication failed（HTTP 431）。0.3 起会自动清理；仍打不开时退出 DSH 后删除 Cookies 与 Cookies-journal"));
+                }
+                else
+                {
+                    items.Add(Item("OK", "认证 Cookie 库", cookieBytes + " B；0.3 起认证 Cookie 存在内存里，不再累积"));
+                }
+            }
+
+            string operations = Path.Combine(desktopDir, "plugin-operations", "operations.jsonl");
+            if (File.Exists(operations))
+            {
+                int total = 0;
+                int failed = 0;
+                string lastFailure = null;
+                try
+                {
+                    foreach (string line in File.ReadLines(operations))
+                    {
+                        total++;
+                        if (line.IndexOf("\"application\":\"failed\"", StringComparison.Ordinal) < 0) continue;
+                        failed++;
+                        int mark = line.IndexOf("\"time\":\"", StringComparison.Ordinal);
+                        if (mark >= 0)
+                        {
+                            int start = mark + 8;
+                            int end = line.IndexOf('"', start);
+                            if (end > start) lastFailure = line.Substring(start, end - start);
+                        }
+                    }
+                }
+                catch
+                {
+                }
+                if (failed == 0)
+                {
+                    items.Add(Item("OK", "插件操作记录", total + " 条，没有失败"));
+                }
+                else
+                {
+                    items.Add(Item("INFO", "插件操作记录", failed + "/" + total + " 条失败" +
+                        (string.IsNullOrEmpty(lastFailure) ? "" : "，最近一次 " + lastFailure) +
+                        "；0.3 的更新流程失败会保留或回滚已装版本"));
+                }
+            }
             return items;
         }
 
@@ -1517,6 +1592,28 @@ namespace DshExternalTools
                 if (File.Exists(candidate))
                 {
                     return candidate;
+                }
+            }
+
+            // A portable or development build is not registered; a running instance knows its path.
+            foreach (string name in new[] { "DeepSeek Harness", "deepseek-harness", "DeepSeekHarness" })
+            {
+                try
+                {
+                    foreach (Process process in Process.GetProcessesByName(name))
+                    {
+                        string path = null;
+                        try { path = process.MainModule == null ? null : process.MainModule.FileName; }
+                        catch { path = null; }
+                        if (!string.IsNullOrEmpty(path) && File.Exists(path) &&
+                            string.Equals(Path.GetFileName(path), "DeepSeek Harness.exe", StringComparison.OrdinalIgnoreCase))
+                        {
+                            return path;
+                        }
+                    }
+                }
+                catch
+                {
                 }
             }
             return null;

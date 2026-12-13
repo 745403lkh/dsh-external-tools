@@ -7,7 +7,7 @@
 ```
 releases/
   1.1.0/                dsh-external-tools-1.1.0.exe
-  1.2.0-beta4/          DSH外部工具-1.2.0-beta4.exe
+  1.2.0-beta5/          DSH外部工具-1.2.0-beta5.exe
 ```
 
 `releases/` 已写进 `.gitignore`，不进入 git 历史；git 只跟踪源码和文档。
@@ -22,13 +22,13 @@ releases/
    - `Strings.zh.xaml` / `Strings.en.xaml`：标题、页脚、关于页版本
    - `README.md`、`CHANGELOG.md`、`docs/RELEASE-<version>.md`
 
-2. 构建 WPF 单文件（示例版本 `1.2.0-beta4`）：
+2. 构建 WPF 单文件（示例版本 `1.2.0-beta5`）：
 
    ```powershell
    dotnet publish WpfFunctional.csproj -c Release -r win-x64 --self-contained true `
      -p:Platform=x64 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-     -p:DebugType=None -p:Version=1.2.0-beta4 -p:FileVersion=1.2.0.0 -p:AssemblyVersion=1.2.0.0 `
-     -o releases\1.2.0-beta4
+     -p:DebugType=None -p:Version=1.2.0-beta5 -p:FileVersion=1.2.0.0 -p:AssemblyVersion=1.2.0.0 `
+     -o releases\1.2.0-beta5
    ```
 
 3. 整理 `releases\<version>\`：

@@ -136,6 +136,16 @@ namespace WpfShell
             }
         }
 
+        /// <summary>Electron userData directory that carries the desktop shell's own settings.</summary>
+        private static string DesktopAppDir
+        {
+            get
+            {
+                string roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+                return Path.Combine(roaming, "@deepseek-ai", "dsh-desktop");
+            }
+        }
+
         public FullBackupService(string profileDir, string dshHome, string backupRoot = null)
         {
             this.profileDir = Path.GetFullPath(profileDir);
@@ -286,10 +296,15 @@ namespace WpfShell
 
             if (options.IncludeSettings)
             {
-                foreach (string name in new[] { "settings.yaml", "settings.yaml.imported" })
+                // 0.3.x keeps the runtime settings in settings.json; the YAML files are the
+                // 0.2.x layout and its migration source, so both are offered.
+                foreach (string name in new[] { "settings.yaml", "settings.json", "settings.yaml.imported" })
                 {
                     AddFile(plan, "settings-" + SafeId(name), name, "settings", Path.Combine(dshHome, name), dshHome, name, options, token, progress);
                 }
+                string desktopDir = Path.Combine(DesktopAppDir, "desktop");
+                AddFile(plan, "settings-desktop", "desktop settings.json", "settings",
+                    Path.Combine(desktopDir, "settings.json"), desktopDir, "settings.json", options, token, progress);
             }
 
             if (options.IncludeSessions)
@@ -303,7 +318,7 @@ namespace WpfShell
             if (options.IncludePluginData)
             {
                 AddDir(plan, "plugin-storages", "storages", "plugin-data", Path.Combine(dshHome, "storages"), dshHome, "storages", options, token, progress);
-                foreach (string name in new[] { "ai-search", "dsh-ai-article", "dsh_wechat", "wechat", "whale-audio", "whale-bubble-imgs", "whale-roles", "office-kit" })
+                foreach (string name in new[] { "ai-search", "ai-analyze", "dsh-ai-article", "dsh-ai-cut", "dsh_wechat", "wechat", "whale-audio", "whale-bubble-imgs", "whale-roles", "office-kit" })
                 {
                     AddDir(plan, "plugin-" + SafeId(name), name, "plugin-data", Path.Combine(dshHome, name), dshHome, name, options, token, progress);
                 }
@@ -347,6 +362,9 @@ namespace WpfShell
             {
                 AddDir(plan, "logs", "logs", "advanced", Path.Combine(dshHome, "logs"), dshHome, "logs", options, token, progress);
                 AddFile(plan, "log-hub", "hub.log", "advanced", Path.Combine(profileDir, "hub.log"), profileDir, "hub.log", options, token, progress);
+                string operations = Path.Combine(DesktopAppDir, "plugin-operations");
+                AddFile(plan, "log-plugin-operations", "plugin operations", "advanced",
+                    Path.Combine(operations, "operations.jsonl"), operations, "operations.jsonl", options, token, progress);
             }
 
             plan.Items = plan.Items.Where(delegate (BackupItem i) { return i.Included; }).ToList();

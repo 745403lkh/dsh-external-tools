@@ -19,8 +19,8 @@ namespace DshExternalTools
     /// </summary>
     public static class DshEnvironment
     {
-        public const string SupportedSeries = "0.2.2";
-        public const string SupportedLabel = "0.2.2-rc.5";
+        public const string SupportedSeries = "0.3.0";
+        public const string SupportedLabel = "0.3.0-rc.1";
 
         public static string Executable { get; private set; }
         public static string InstallDir { get; private set; }
@@ -54,7 +54,7 @@ namespace DshExternalTools
                 }
             }
 
-            CliBinPath = string.IsNullOrEmpty(InstallDir) ? null : Path.Combine(InstallDir, "lib", "bin.js");
+            CliBinPath = ResolveCliBin(InstallDir, Executable);
             InstalledVersion = ReadVersion(Executable);
             if (InstalledVersion == null)
             {
@@ -64,10 +64,72 @@ namespace DshExternalTools
             {
                 State = DshVersionState.Matched;
             }
+            else if (CompareSeries(Series(InstalledVersion), SupportedSeries) > 0)
+            {
+                // A newer series keeps the same file layout; run it but say it is unverified.
+                State = DshVersionState.Matched;
+            }
             else
             {
                 State = DshVersionState.Mismatched;
             }
+        }
+
+        /// <summary>
+        /// DSH ships its CLI inside app.asar, whose inner paths only Electron's patched fs
+        /// can resolve; this process cannot stat them. Unpacked (resources\app) installs are
+        /// probed as real files, and an asar install keeps the 0.3.x package layout.
+        /// </summary>
+        private static string ResolveCliBin(string installDir, string executable)
+        {
+            if (!string.IsNullOrEmpty(executable))
+            {
+                string root = Path.GetDirectoryName(executable);
+                string appDir = Path.Combine(root, "resources", "app");
+                foreach (string inner in new[]
+                {
+                    Path.Combine(appDir, "dsh", "node_modules", "@deepseek-ai", "dsh", "lib", "bin.js"),
+                    Path.Combine(appDir, "dsh", "lib", "bin.js")
+                })
+                {
+                    if (File.Exists(inner)) return inner;
+                }
+
+                string asar = Path.Combine(root, "resources", "app.asar");
+                if (File.Exists(asar))
+                {
+                    return Path.Combine(asar, "dsh", "node_modules", "@deepseek-ai", "dsh", "lib", "bin.js");
+                }
+            }
+
+            if (!string.IsNullOrEmpty(installDir))
+            {
+                string candidate = Path.Combine(installDir, "lib", "bin.js");
+                if (File.Exists(candidate)) return candidate;
+            }
+            return null;
+        }
+
+        /// <summary>True when the installed series is newer than the series this build tested.</summary>
+        public static bool InstalledIsNewer
+        {
+            get { return CompareSeries(Series(InstalledVersion), SupportedSeries) > 0; }
+        }
+
+        private static int CompareSeries(string left, string right)
+        {
+            string[] a = (left ?? "").Split('.');
+            string[] b = (right ?? "").Split('.');
+            int length = Math.Max(a.Length, b.Length);
+            for (int i = 0; i < length; i++)
+            {
+                int x = 0;
+                int y = 0;
+                if (i < a.Length) int.TryParse(a[i], out x);
+                if (i < b.Length) int.TryParse(b[i], out y);
+                if (x != y) return x < y ? -1 : 1;
+            }
+            return 0;
         }
 
         public static bool ReinstallAllowed
@@ -84,7 +146,8 @@ namespace DshExternalTools
         {
             get
             {
-                if (State == DshVersionState.Matched) return "版本匹配";
+                if (State == DshVersionState.Matched)
+                    return InstalledIsNewer ? "版本较新（未验证）" : "版本匹配";
                 if (State == DshVersionState.Missing) return "未找到 DSH";
                 return "版本不匹配";
             }

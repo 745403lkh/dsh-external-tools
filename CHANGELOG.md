@@ -1,5 +1,39 @@
 # 更新日志 / Changelog
 
+## [1.2.0-beta5] - 2026-12-13
+
+适配 DSH 0.3.0-rc.1（桌面端从 0.2.2 升到 0.3.0）。会话日志修复与从备份恢复沿用 beta4，本版只处理新版本的目录、版本校验和诊断口径。仍为本地测试包。
+
+### 中文
+
+**适配**
+- 版本校验系列改为 `0.3.0`；更新的系列显示“版本较新（未验证）”并放行，不再误报“版本不匹配”导致重装入口禁用
+- Web 端 CLI 定位兼容两种 asar 布局：`app.asar\dsh\node_modules\@deepseek-ai\dsh\lib\bin.js` 与 `app.asar\dsh\lib\bin.js`，逐个探测存在性
+- 找不到注册表记录时，从正在运行的 `DeepSeek Harness.exe` 进程反查安装路径（便携版/开发版可用）
+- 备份新增 0.3.0 的 `%APPDATA%\@deepseek-ai\dsh-desktop\desktop\settings.json`、`settings.json`（DSH 全局设置）和插件操作日志 `plugin-operations\operations.jsonl`（高级项）
+- 插件数据备份补充 `ai-analyze`、`dsh-ai-cut`
+
+**诊断**
+- 新增 DSH 版本与验证系列、桌面设置是否存在、认证 Cookie 库大小（旧版累积 `dsh-auth-*` 会报 Web authentication failed / 431；0.3 起自动清理）、插件操作记录失败统计与最近失败时间
+
+**说明**
+- beta5 只做本地测试包，没有发布到 GitHub 或 npm
+- 仍不处理磁盘损坏、凭据、插件依赖或 DSH 进程问题
+
+### English
+
+Adapts to DSH 0.3.0-rc.1 (the desktop moved from 0.2.2 to 0.3.0). Session-log repair and restore-from-backup are unchanged from beta4; this build only follows the new directories, version gate and diagnostics. Local test build.
+
+**Compatibility**
+- The verified series is `0.3.0`; a newer series runs as "newer, unverified" instead of blocking reinstall
+- The Web CLI is located in either asar layout (`dsh\node_modules\@deepseek-ai\dsh\lib\bin.js` or `dsh\lib\bin.js`) by probing for the file
+- When no registry entry exists, the install path is recovered from a running `DeepSeek Harness.exe`
+- Backups now include the 0.3.0 `desktop\settings.json`, `settings.json` and the plugin operation journal (`plugin-operations\operations.jsonl`, advanced)
+- Plugin data adds `ai-analyze` and `dsh-ai-cut`
+
+**Diagnostics**
+- Reports the DSH version against the verified series, whether desktop settings exist, the auth-cookie store size (old builds accumulated `dsh-auth-*` until HTTP 431; 0.3 cleans them up), and plugin-operation failures with the latest failure time
+
 ## [1.2.0-beta4] - 2026-12-12
 
 修复 beta3 会话修复功能的严重缺陷：修完的日志不符合 DSH 的 V4 校验，DSH 打开时报“不是 dense / 投递记录非法”，会话会从列表里消失。beta4 同时把“对话消失”纳入可修复范围。当前仍为本地测试包，未发布到 GitHub / npm。
