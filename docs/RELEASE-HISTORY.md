@@ -16,6 +16,7 @@ Old packages removed from the workspace are listed below with their hashes, so a
 | 1.2.0-beta4 | `DSH外部工具-1.2.0-beta4.exe` | 147,340,904 | `9FD1A21FBC3344763DA037A3A830F7F27D9E21A37701F9FCE49398EE61FAFAC4` | 测试版，已由 1.2.0 取代并清理 |
 | 1.2.0-beta5 | `DSH外部工具-1.2.0-beta5.exe` | 147,340,904 | `69F8D260140DC6180D4D96625FA8B915FD73D8D66C455767B54F7CC0741969C3` | 测试版，已由 1.2.0 取代并清理 |
 | 1.2.0 | `dsh-external-tools-1.2.0.exe` | 147,340,892 | `BD6A4C2D3A0023B1D4B0DB60C828FBD5FA956B4AB9A74A0D047330C8500DE901` | 保留在 `releases/1.2.0/`，已发布到 GitHub（`v1.2.0`） |
+| 1.3.0-beta1 | `dsh-toolbox-1.3.0-beta1.exe` | 147,369,576 | `6312AA4214570A7233F958C6036F0A5DE565CE05D4A15E806BCE2D0D30AC173D` | 保留在 `releases/1.3.0-beta1/`（在测，含桥接插件 `bridge/`） |
 
 约定 / Rules：
 

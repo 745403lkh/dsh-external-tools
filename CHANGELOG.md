@@ -1,4 +1,43 @@
-﻿# 更新日志 / Changelog
+# 更新日志 / Changelog
+
+## [1.3.0-beta1] - 2026-12-14
+
+更名 **DSH 工具箱 / DSH Toolbox**，第一个 1.3.0 测试版：悬浮窗 HUD + 桥接插件 + 授权/完成提示。
+
+### 中文
+
+**新增**
+- 悬浮窗 HUD：半透明置顶小窗，实时显示当前会话的 assistant 文本流与最近对话；一行输入框经桥接插件发送到 DSH 当前会话
+- 桥接插件 `dsh-toolbox-bridge` **1.3.0-beta1**（与工具箱版本号一致）：只绑定 127.0.0.1 的本地 HTTP 服务 + 一次性令牌，推送文本增量 / turn end / 授权请求，接收发送与授权结果
+- 授权确认条：桥接插件接管 `approval/request` 后推给工具箱，可点「允许 / 拒绝 / 打开 DSH」；12 秒无人处理、请求被取消或工具箱掉线时自动 `next()` 交回 DSH 桌面弹窗，绝不自动允许
+- 任务完成：`assistant-stream` 的 `end` 帧触发托盘气泡提示，点击气泡切回 DSH
+- 全局热键 `Ctrl+Alt+H` 显示/隐藏悬浮窗；托盘菜单切换点击穿透；记忆位置、透明度、字号
+- 主窗口左侧新增「悬浮窗 HUD」按钮；也可用 `--hud` 启动参数直接打开悬浮窗
+- 桥接插件安装/卸载脚本：`bridge/install.ps1`、`bridge/uninstall.ps1`（会先备份 profile 的 package.json）
+- 更名：标题、品牌、页脚改为 DSH 工具箱 / DSH Toolbox（仓库名暂不改）
+
+**说明**
+- 1.3.0-beta1 是测试版，只做本地测试包
+- 授权提示目前是置顶确认条 + 托盘气泡，不是 Windows 系统通知按钮
+- 悬浮窗文案暂为中文
+
+### English
+
+Renamed to **DSH 工具箱 / DSH Toolbox**. First 1.3.0 beta: floating HUD, host bridge plugin, approval and completion prompts.
+
+**Added**
+- HUD: a translucent always-on-top window showing the live assistant text stream and recent messages; the one-line input sends through the bridge into the current DSH session
+- Bridge plugin `dsh-toolbox-bridge` 1.3.0-beta1 (same version as the toolbox): loopback-only HTTP with a one-time token, pushes text deltas / turn end / approval requests, accepts sends and approval outcomes
+- Approval card: the bridge claims `approval/request` only while a toolbox client has polled recently and leases the decision for 12 seconds; no answer, abort or a missing toolbox delegates with `next()` to the DSH desktop prompt — never auto-allowed
+- Completion balloon when the assistant stream ends; clicking returns to DSH
+- Global hotkey Ctrl+Alt+H, tray menu with click-through toggle, remembered position / opacity / font size
+- "悬浮窗 HUD" button in the main window; `--hud` starts the HUD directly
+- Bridge install/uninstall scripts with a package.json backup
+
+**Notes**
+- 1.3.0-beta1 is a local test build
+- Approval prompts use an always-on-top card plus a tray balloon, not native Windows toast buttons yet
+- HUD labels are Chinese-only for now
 
 ## [1.2.0] - 2026-12-14
 

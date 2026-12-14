@@ -1,0 +1,264 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Net.Http;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace WpfShell
+{
+    public class BridgeEvent
+    {
+        public long Id;
+        public string Type;
+        public string SessionId;
+        public string Text;
+        public string ApprovalId;
+        public string ToolName;
+        public string Reason;
+        public string Outcome;
+        public long ExpiresAt;
+        public string Error;
+    }
+
+    /// <summary>
+    /// Loopback client for the dsh-toolbox-bridge host plugin. Reads
+    /// %LOCALAPPDATA%\dsh-toolbox\bridge.json, polls /events and posts
+    /// /send and /approval. Never writes anything into DSH itself.
+    /// </summary>
+    public class BridgeClient : IDisposable
+    {
+        public const string ExpectedVersion = "1.3.0-beta1";
+
+        private readonly HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+        private readonly CancellationTokenSource cts = new CancellationTokenSource();
+        private string baseUrl;
+        private string token;
+        private long lastId;
+        private int connected;
+        private int running;
+        private string statusNote = "";
+
+        public bool Connected { get { return Volatile.Read(ref connected) == 1; } }
+        public string BridgeVersion { get; private set; }
+        public string StatusNote { get { return statusNote; } }
+        public long LastId { get { return Interlocked.Read(ref lastId); } }
+
+        public event Action<BridgeEvent> EventReceived;
+        public event Action ConnectionChanged;
+
+        public static string StateDirectory
+        {
+            get
+            {
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "dsh-toolbox");
+            }
+        }
+
+        public static string BridgeFile { get { return Path.Combine(StateDirectory, "bridge.json"); } }
+
+        public void Start()
+        {
+            if (Interlocked.Exchange(ref running, 1) == 1) return;
+            Task.Run(delegate { return Loop(cts.Token); });
+        }
+
+        private bool LoadBridge()
+        {
+            try
+            {
+                if (!File.Exists(BridgeFile)) return false;
+                using (JsonDocument doc = JsonDocument.Parse(File.ReadAllText(BridgeFile, Encoding.UTF8)))
+                {
+                    JsonElement root = doc.RootElement;
+                    int port = root.GetProperty("port").GetInt32();
+                    string value = root.GetProperty("token").GetString();
+                    string version = root.TryGetProperty("version", out JsonElement v) ? v.GetString() : "";
+                    if (port <= 0 || string.IsNullOrEmpty(value)) return false;
+                    baseUrl = "http://127.0.0.1:" + port.ToString(CultureInfo.InvariantCulture);
+                    token = value;
+                    BridgeVersion = version;
+                    return true;
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private void Reset()
+        {
+            baseUrl = null;
+            token = null;
+        }
+
+        private void SetConnected(bool value, string note)
+        {
+            bool changed = (Volatile.Read(ref connected) == 1) != value || statusNote != note;
+            Interlocked.Exchange(ref connected, value ? 1 : 0);
+            statusNote = note;
+            if (changed) ConnectionChanged?.Invoke();
+        }
+
+        private async Task Loop(CancellationToken stop)
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                try
+                {
+                    if (baseUrl == null && !LoadBridge())
+                    {
+                        SetConnected(false, "未连接：等待 DSH 加载桥接插件…");
+                        await Task.Delay(1200, stop);
+                        continue;
+                    }
+
+                    using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get,
+                               baseUrl + "/events?since=" + Interlocked.Read(ref lastId).ToString(CultureInfo.InvariantCulture)))
+                    {
+                        request.Headers.Add("x-toolbox-token", token);
+                        using (HttpResponseMessage response = await http.SendAsync(request, stop))
+                        {
+                            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+                            {
+                                Reset();
+                                SetConnected(false, "未授权：令牌已失效，等待桥接插件重新写入");
+                                await Task.Delay(800, stop);
+                                continue;
+                            }
+                            string json = await response.Content.ReadAsStringAsync();
+                            using (JsonDocument doc = JsonDocument.Parse(json))
+                            {
+                                JsonElement root = doc.RootElement;
+                                if (root.TryGetProperty("lastId", out JsonElement lid) && lid.ValueKind == JsonValueKind.Number)
+                                    Interlocked.Exchange(ref lastId, lid.GetInt64());
+                                if (root.TryGetProperty("events", out JsonElement events) && events.ValueKind == JsonValueKind.Array)
+                                {
+                                    foreach (JsonElement item in events.EnumerateArray())
+                                        Dispatch(Parse(item));
+                                }
+                            }
+                        }
+                    }
+
+                    string note = BridgeVersion == ExpectedVersion
+                        ? "已连接 · v" + ExpectedVersion
+                        : "已连接，但桥接插件 v" + (BridgeVersion ?? "?") + " 与工具箱 v" + ExpectedVersion + " 不一致";
+                    SetConnected(true, note);
+                    await Task.Delay(250, stop);
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+                catch
+                {
+                    Reset();
+                    SetConnected(false, "未连接：等待桥接插件…");
+                    try { await Task.Delay(1000, stop); } catch { break; }
+                }
+            }
+        }
+
+        private static BridgeEvent Parse(JsonElement item)
+        {
+            BridgeEvent ev = new BridgeEvent();
+            if (item.TryGetProperty("id", out JsonElement id) && id.ValueKind == JsonValueKind.Number) ev.Id = id.GetInt64();
+            ev.Type = GetString(item, "type");
+            ev.SessionId = GetString(item, "sessionId");
+            ev.Text = GetString(item, "text");
+            ev.ApprovalId = GetString(item, "approvalId");
+            ev.ToolName = GetString(item, "toolName");
+            ev.Reason = GetString(item, "reason");
+            ev.Outcome = GetString(item, "outcome");
+            ev.Error = GetString(item, "error");
+            if (item.TryGetProperty("expiresAt", out JsonElement exp) && exp.ValueKind == JsonValueKind.Number) ev.ExpiresAt = exp.GetInt64();
+            return ev;
+        }
+
+        private static string GetString(JsonElement item, string name)
+        {
+            return item.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+        }
+
+        private void Dispatch(BridgeEvent ev)
+        {
+            EventReceived?.Invoke(ev);
+        }
+
+        public async Task<string> SendAsync(string sessionId, string text)
+        {
+            if (baseUrl == null) return "桥接插件未连接";
+            try
+            {
+                string body = JsonSerializer.Serialize(new Dictionary<string, object>
+                {
+                    { "sessionId", sessionId },
+                    { "text", text },
+                    { "mode", "queue" }
+                });
+                using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, baseUrl + "/send"))
+                {
+                    request.Headers.Add("x-toolbox-token", token);
+                    request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+                    using (HttpResponseMessage response = await http.SendAsync(request))
+                    {
+                        string json = await response.Content.ReadAsStringAsync();
+                        using (JsonDocument doc = JsonDocument.Parse(json))
+                        {
+                            if (doc.RootElement.TryGetProperty("ok", out JsonElement ok) && ok.GetBoolean()) return null;
+                            string error = doc.RootElement.TryGetProperty("error", out JsonElement e) ? e.GetString() : null;
+                            return error ?? ("HTTP " + ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture));
+                        }
+                    }
+                }
+            }
+            catch (Exception error)
+            {
+                return error.Message;
+            }
+        }
+
+        public async Task<string> RespondApprovalAsync(string approvalId, string outcome)
+        {
+            if (baseUrl == null) return "桥接插件未连接";
+            try
+            {
+                string body = JsonSerializer.Serialize(new Dictionary<string, object>
+                {
+                    { "id", approvalId },
+                    { "outcome", outcome }
+                });
+                using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, baseUrl + "/approval"))
+                {
+                    request.Headers.Add("x-toolbox-token", token);
+                    request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+                    using (HttpResponseMessage response = await http.SendAsync(request))
+                    {
+                        string json = await response.Content.ReadAsStringAsync();
+                        using (JsonDocument doc = JsonDocument.Parse(json))
+                        {
+                            if (doc.RootElement.TryGetProperty("ok", out JsonElement ok) && ok.GetBoolean()) return null;
+                            string error = doc.RootElement.TryGetProperty("error", out JsonElement e) ? e.GetString() : null;
+                            return error ?? ("HTTP " + ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture));
+                        }
+                    }
+                }
+            }
+            catch (Exception error)
+            {
+                return error.Message;
+            }
+        }
+
+        public void Dispose()
+        {
+            try { cts.Cancel(); } catch { }
+            try { http.Dispose(); } catch { }
+        }
+    }
+}

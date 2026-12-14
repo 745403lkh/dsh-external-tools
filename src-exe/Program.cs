@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -14,9 +14,9 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyTitle("DSH 外部工具")]
 [assembly: System.Reflection.AssemblyDescription("DSH rescue and debug console")]
 [assembly: System.Reflection.AssemblyProduct("dsh-external-tools")]
-[assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.2.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("1.2.0")]
+[assembly: System.Reflection.AssemblyVersion("1.3.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.3.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.3.0-beta1")]
 
 namespace DshExternalTools
 {
@@ -84,8 +84,8 @@ namespace DshExternalTools
 
     internal static class Program
     {
-        public const string Version = "1.2.0";
-        public const string DisplayVersion = "1.2.0";
+        public const string Version = "1.3.0-beta1";
+        public const string DisplayVersion = "1.3.0 beta1";
 
 #if !WPF_SHELL
         [STAThread]

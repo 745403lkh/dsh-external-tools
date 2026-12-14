@@ -17,6 +17,13 @@ namespace WpfShell
 
             try
             {
+                if (Array.IndexOf(e.Args, "--hud") >= 0)
+                {
+                    HudWindow hud = new HudWindow();
+                    MainWindow = hud;
+                    hud.Show();
+                    return;
+                }
                 MainWindow window = new MainWindow();
                 MainWindow = window;
                 window.Show();

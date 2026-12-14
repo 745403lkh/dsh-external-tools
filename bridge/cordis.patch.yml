@@ -1,0 +1,5 @@
+# DSH 工具箱 bridge host row.
+# Row id, package name and client id are kept aligned (package name == row id).
+- insert:
+    - id: dsh-toolbox-bridge
+      name: 'dsh-toolbox-bridge'
