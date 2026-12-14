@@ -1,4 +1,4 @@
-﻿# 发布步骤 / Releasing
+# 发布步骤 / Releasing
 
 ## 目录约定
 
@@ -7,7 +7,7 @@
 ```
 releases/
   1.1.0/                dsh-external-tools-1.1.0.exe
-  1.2.0/          DSH外部工具-1.2.0.exe
+  1.2.0/          dsh-external-tools-1.2.0.exe
 ```
 
 `releases/` 已写进 `.gitignore`，不进入 git 历史；git 只跟踪源码和文档。
