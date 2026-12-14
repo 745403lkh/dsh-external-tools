@@ -1,13 +1,13 @@
 # dsh-external-tools：DSH 外部工具 / DSH External Tools
 
-**当前版本：1.2.0 beta5（适配 DSH 0.3.0）**
-1.2.0 beta5 适配 DSH 0.3.0-rc.1：版本校验、备份项和诊断项跟上新版目录（`desktop\settings.json`、`plugin-operations`、认证 Cookie 库），并保留 0.2.x 兼容；会话日志修复与“从备份恢复”沿用 beta4。
+**当前版本：1.2.0（会话日志修复 + DSH 0.3.0 适配）**
+1.2.0 在 1.1.0 的全量备份上加入会话日志检查、修复与从备份恢复，可处理“会话打不开 / 对话消失 / 顺序错乱”；同时适配 DSH 0.3.0-rc.1 的版本校验、备份项和诊断口径，并保留 0.2.x 兼容。
 
 DSH 的**独立急救/调试台**。单个便携 EXE，不加载 DSH、Node 或 Electron；DSH 崩溃、卡死、插件导致启动失败时，用它诊断配置和日志、进入安全模式、恢复备份、结束卡死进程、修依赖。
 
 **独立运行，不依赖 DSH 插件。** 双击即可运行，可独立分发。
 
-[下载最新版](https://github.com/745403lkh/dsh-external-tools/releases/latest) · [更新日志](CHANGELOG.md) · [1.2.0 beta5 发布说明](docs/RELEASE-1.2.0-beta5.md) · [English](#english) · [MIT](LICENSE)
+[下载最新版](https://github.com/745403lkh/dsh-external-tools/releases/latest) · [更新日志](CHANGELOG.md) · [1.2.0 发布说明](docs/RELEASE-1.2.0.md) · [English](#english) · [MIT](LICENSE)
 
 ## 预览
 

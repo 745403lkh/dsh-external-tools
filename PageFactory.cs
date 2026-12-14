@@ -397,7 +397,7 @@ namespace WpfShell
             StackPanel head = new StackPanel();
             head.Children.Add(Heading(T("DSH 全量备份", "DSH full backup")));
             head.Children.Add(Hint(T("配置、会话、附件、插件数据和可选工作区。默认不包含 node_modules、runtime、浏览器 engine 和缓存。", "Configuration, sessions, attachments, plugin data and optional workspaces. node_modules, runtime, browser engine and caches are excluded by default.")));
-            head.Children.Add(new TextBlock { Text = T("凭据 .credentials.yaml 本版不包含。", ".credentials.yaml is not included in this beta."), Foreground = Muted, FontSize = 10, Margin = new Thickness(0, 2, 0, 0) });
+            head.Children.Add(new TextBlock { Text = T("凭据 .credentials.yaml 本版不包含。", ".credentials.yaml is not included in this release."), Foreground = Muted, FontSize = 10, Margin = new Thickness(0, 2, 0, 0) });
             head.Children.Add(new TextBlock { Text = T("备份位置：", "Backup location: ") + service.BackupRoot, Foreground = Muted, FontSize = 10, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
             page.Children.Add(Card(head));
 

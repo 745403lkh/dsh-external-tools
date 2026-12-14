@@ -1,121 +1,59 @@
-# 更新日志 / Changelog
+﻿# 更新日志 / Changelog
 
-## [1.2.0-beta5] - 2026-12-13
+## [1.2.0] - 2026-12-14
 
-适配 DSH 0.3.0-rc.1（桌面端从 0.2.2 升到 0.3.0）。会话日志修复与从备份恢复沿用 beta4，本版只处理新版本的目录、版本校验和诊断口径。仍为本地测试包。
+对比上一正式版 1.1.0：修复工具新增「会话打不开 / 对话消失 / 顺序错乱」的检查、修复与从备份恢复；适配 DSH 0.3.0-rc.1 的目录、版本校验与诊断口径。
 
 ### 中文
 
-**适配**
-- 版本校验系列改为 `0.3.0`；更新的系列显示“版本较新（未验证）”并放行，不再误报“版本不匹配”导致重装入口禁用
-- Web 端 CLI 定位兼容两种 asar 布局：`app.asar\dsh\node_modules\@deepseek-ai\dsh\lib\bin.js` 与 `app.asar\dsh\lib\bin.js`，逐个探测存在性
-- 找不到注册表记录时，从正在运行的 `DeepSeek Harness.exe` 进程反查安装路径（便携版/开发版可用）
-- 备份新增 0.3.0 的 `%APPDATA%\@deepseek-ai\dsh-desktop\desktop\settings.json`、`settings.json`（DSH 全局设置）和插件操作日志 `plugin-operations\operations.jsonl`（高级项）
-- 插件数据备份补充 `ai-analyze`、`dsh-ai-cut`
+**新增**
+- 修复工具新增会话日志检查与修复：识别 seq 断号、重复、整体偏移，投递记录错误，引用序号越界，以及 `developer/message` 的 turn/step 非法
+- 会话列表显示标题、修改时间、大小和短 ID，支持按标题、工作区或会话 ID 搜索，滚动与中文标题正常
+- 修复前自动备份 `.bak-时间`，修复后按 DSH 的 V4 规则复验；失败不会覆盖原日志
+- 同一页可从任意 `.bak-时间` 备份一键恢复；恢复前把当前日志另存为新的备份，恢复本身也可以撤回
+- 备份新增 DSH 0.3.0 的 `settings.json`、桌面设置 `desktop\settings.json`、插件操作日志 `plugin-operations\operations.jsonl`，以及 `ai-analyze`、`dsh-ai-cut` 插件数据
+- 诊断新增 DSH 版本比对、桌面设置是否存在、认证 Cookie 库大小、插件操作失败统计与最近失败时间
 
-**诊断**
-- 新增 DSH 版本与验证系列、桌面设置是否存在、认证 Cookie 库大小（旧版累积 `dsh-auth-*` 会报 Web authentication failed / 431；0.3 起自动清理）、插件操作记录失败统计与最近失败时间
+**改进**
+- 版本校验系列改为 `0.3.0`；更新的系列显示「版本较新（未验证）」并放行，不再误报「版本不匹配」禁用重装
+- Web 端 CLI 定位兼容 asar 与解包布局；注册表没有记录时，从运行中的 `DeepSeek Harness.exe` 反查安装路径
+- zstd 帧改为按帧结构遍历，不再在压缩数据里搜索魔数；重写时带校验和，与 DSH 自身写法一致
+- seq 重编号改为从 0 连续编号、会话头不写 seq，并同步重映射 `throughSeq`、`messageSeqs`、`headerSeq` 和压缩区间
+
+**修复**
+- 修复测试版修复工具把日志写坏（seq 整体 +2、`throughSeq` 写成总条数）导致会话从列表消失的问题
 
 **说明**
-- beta5 只做本地测试包，没有发布到 GitHub 或 npm
+- 修复会重写 `seq` 与投递记录，属破坏性操作；建议先退出 DSH，并保留自动备份
+- 日志末尾有中断的 zstd 帧时会拒绝修复：先让 DSH 打开一次该会话完成尾部恢复
 - 仍不处理磁盘损坏、凭据、插件依赖或 DSH 进程问题
 
 ### English
 
-Adapts to DSH 0.3.0-rc.1 (the desktop moved from 0.2.2 to 0.3.0). Session-log repair and restore-from-backup are unchanged from beta4; this build only follows the new directories, version gate and diagnostics. Local test build.
+Compared to the previous stable 1.1.0: Repair Tools gains conversation-log inspection, repair, and restore-from-backup for "conversation won't open / disappeared / out of order", plus DSH 0.3.0-rc.1 directories, version gate, and diagnostics.
 
-**Compatibility**
+**Added**
+- Conversation-log repair detects seq gaps, duplicates and offsets, delivery-marker errors, out-of-range seq references, and invalid `developer/message` turn/step
+- Conversation list shows title, modified time, size and short id, with search by title, workspace or id, working scrolling and Chinese titles
+- A `.bak-<time>` copy is written before repair and the result is re-validated with DSH's V4 rules; a failed repair never overwrites the log
+- Restore from any `.bak-<time>` copy on the same page; the current log is saved as another backup first, so a restore can be undone
+- Backups now include DSH 0.3.0 `settings.json`, desktop `settings.json`, the plugin operation journal, and `ai-analyze` / `dsh-ai-cut` plugin data
+- Diagnostics report the DSH version, desktop settings presence, auth-cookie store size, and plugin-operation failures with the latest failure time
+
+**Changed**
 - The verified series is `0.3.0`; a newer series runs as "newer, unverified" instead of blocking reinstall
-- The Web CLI is located in either asar layout (`dsh\node_modules\@deepseek-ai\dsh\lib\bin.js` or `dsh\lib\bin.js`) by probing for the file
-- When no registry entry exists, the install path is recovered from a running `DeepSeek Harness.exe`
-- Backups now include the 0.3.0 `desktop\settings.json`, `settings.json` and the plugin operation journal (`plugin-operations\operations.jsonl`, advanced)
-- Plugin data adds `ai-analyze` and `dsh-ai-cut`
-
-**Diagnostics**
-- Reports the DSH version against the verified series, whether desktop settings exist, the auth-cookie store size (old builds accumulated `dsh-auth-*` until HTTP 431; 0.3 cleans them up), and plugin-operation failures with the latest failure time
-
-## [1.2.0-beta4] - 2026-12-12
-
-修复 beta3 会话修复功能的严重缺陷：修完的日志不符合 DSH 的 V4 校验，DSH 打开时报“不是 dense / 投递记录非法”，会话会从列表里消失。beta4 同时把“对话消失”纳入可修复范围。当前仍为本地测试包，未发布到 GitHub / npm。
-
-### 中文
-
-**修复**
-- 不再把会话头当成第 1 条事件：会话头不写 `seq`，事件 `seq` 从 0 开始连续编号（DSH 要求 `seq` 等于事件位置）
-- `session-log-deepseek/delivery-accepted` 的 `throughSeq` 按旧→新 seq 映射重写，并保证早于标记自身，不再统一写成事件总数
-- 重写日志时 zstd 帧带校验和，与 DSH 自己的写法一致
-- 复验改为按 DSH 的真实规则：会话头字段、`seq` 连续、`throughSeq` 早于标记、引用序号早于自身、`developer/message` 的 turn/step 为正
-- 帧解析改为按帧结构逐帧遍历，不再在压缩数据里搜索魔数（避免误截断）
-
-**新增**
-- 「会话打不开 / 对话消失 / 顺序错乱」：可识别并修复 seq 断号/重复/整体偏移、投递记录错误、引用序号错误（标题 `messageSeqs`、`command/done.sourceEventSeq`、压缩区间）
-- 修复工具内置「从备份恢复」：列出会话目录下的 `.bak-时间` 备份（显示时间、大小、事件数），一键回滚；恢复前会把当前日志另存为新的 `.bak-时间`，所以恢复本身也能撤回
-- 扫描结果显示帧数、校验和状态和问题类型，修复前后都能复验
-- 修复仍只调整编号与无效的 turn/step，不改用户、助手、工具内容；失败不覆盖原日志
-
-**说明**
-- 修复会重写 `seq` 和投递记录，属于破坏性操作，务必保留自动生成的 `.bak-时间` 备份；建议先退出 DSH
-- 日志末尾有被中断的 zstd 帧时拒绝修复，先让 DSH 打开一次完成尾部恢复
-
-### English
-
-Fixes a serious defect in the beta3 session repair: the rewritten logs violated DSH's V4 validation ("event is not dense" / invalid delivery marker), so DSH rejected the session and it disappeared from the list. beta4 also makes "conversation disappeared" a repairable case. Still a local test build.
+- The Web CLI is located in both asar and unpacked layouts; without a registry entry the install path comes from a running `DeepSeek Harness.exe`
+- zstd frames are walked structurally instead of searching for magic bytes; rewritten frames carry a checksum like DSH's own writer
+- Seq is renumbered densely from 0 with no seq on the header, and `throughSeq`, `messageSeqs`, `headerSeq` and compaction ranges are remapped
 
 **Fixed**
-- The session header is no longer treated as event 0: the header carries no `seq`, and event `seq` is dense from 0 (DSH requires `seq` to equal the event position)
-- `session-log-deepseek/delivery-accepted` `throughSeq` is remapped through the old→new seq table and stays before its own marker, instead of being overwritten with the event count
-- Rewritten zstd frames now carry a checksum, matching what DSH writes
-- Verification now applies DSH's real rules: header fields, dense `seq`, `throughSeq` before its marker, references before their own event, positive developer turn/step
-- Frame parsing walks the zstd frame structure instead of searching for magic bytes inside compressed data
-
-**Added**
-- "Conversation won’t open / disappeared / order error" now repairs seq gaps, duplicates and offsets, delivery markers, and seq references (title `messageSeqs`, `command/done.sourceEventSeq`, compaction ranges)
-- Built-in "restore from backup": lists the `.bak-<time>` copies next to the session (time, size, event count) and rolls back in one click; the current log is first saved as another `.bak-<time>`, so a restore can be undone
-- Scan reports frame count, checksum state and issue types; both scan and post-repair verification run the same rules
-- Repair still never touches user, assistant or tool content, and a failed repair never overwrites the log
-
-
-## [1.2.0-beta3] - 2026-12-06
-
-对比上一正式版 1.1.0：修复工具新增会话日志检查与修复，并修正会话标题、滚动和中文字形。当前为本地测试包，未发布到 GitHub / npm。
-
-### 中文
-
-**新增**
-- 修复工具新增「会话打不开 / 顺序错乱」：按工作区、会话选择，先检查再修复
-- 会话列表显示标题、修改时间、大小和短 ID，支持按标题、工作区或会话 ID 搜索
-- 只调整 `developer/message` 的 `turn/step` 错位和顺序，不改用户、助手、工具内容
-- 修复前自动备份 `session.v4.jsonl.zstd`，修复后复验；失败不会覆盖原日志
-
-**修复**
-- 会话列表优先显示 DSH 中用户重命名后的标题：读取日志末尾 `session/title`（`source.kind = "user"`），回退到 DSH 标题或首条用户消息
-- 会话列表改为受高度约束的滚动区域，滚动条和鼠标滚轮可用
-- 中文字体改为 `Microsoft YaHei UI` 优先，并显式设置 `zh-CN`，避免回退到日文字形
-
-**说明**
-- beta3 只做本地测试包，没有发布到 GitHub 或 npm
-- 扫描和修复只针对会话日志顺序，不处理磁盘损坏、凭据、插件依赖或 DSH 进程问题
-- 运行中的 DSH 可能正在写会话，建议先退出 DSH 再修复；修复会重新编号日志
-
-### English
-
-Compared to the previous stable 1.1.0: the Repair Tools page gains conversation-log inspection and repair, plus fixes for titles, scrolling, and Chinese glyphs. This is a local test build, not published to GitHub or npm.
-
-**Added**
-- New "Conversation won’t open / order error" repair: pick a workspace and conversation, check first, then repair
-- Conversation list shows title, modified time, size, and short ID, with search by title, workspace, or conversation ID
-- Only `developer/message` `turn/step` misordering is fixed; user, assistant, and tool content is untouched
-- The original `session.v4.jsonl.zstd` is backed up before repair and re-validated afterwards; a failed repair never overwrites it
-
-**Fixed**
-- Conversation titles prefer a user rename from DSH: the tail `session/title` event (`source.kind = "user"`) wins, falling back to the DSH title or the first user message
-- The conversation list scrolls inside a height-constrained region with a working scrollbar and mouse wheel
-- Chinese text prefers `Microsoft YaHei UI` with an explicit `zh-CN` language, avoiding fallback to Japanese glyphs
+- The test-build repair wrote invalid logs (seq shifted by two, `throughSeq` set to the event count), which made DSH reject the conversation and drop it from the list
 
 **Notes**
-- beta3 is a local test build; it is not published to GitHub or npm
-- Scanning and repair cover conversation-log ordering only — not disk damage, credentials, plugin dependencies, or DSH processes
-- Quit DSH before repairing, since a running DSH may be writing the conversation; repair renumbers the log
+- Repair rewrites `seq` and delivery markers, so it is destructive: quit DSH first and keep the automatic backup
+- A torn zstd frame at the end refuses repair; let DSH open the conversation once to recover the tail
+- Disk damage, credentials, plugin dependencies, and DSH process problems remain out of scope
+
 
 ## [1.1.0] - 2026-12-06
 
