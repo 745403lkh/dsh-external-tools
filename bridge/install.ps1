@@ -39,7 +39,7 @@ if (-not $NoBundles) {
 }
 $absolute = [System.IO.Path]::GetFullPath($pkgPath)
 [System.IO.File]::WriteAllText($absolute, ($json | ConvertTo-Json -Depth 30), (New-Object System.Text.UTF8Encoding($false)))
-try { [void][System.Text.Json.JsonDocument]::Parse([System.IO.File]::ReadAllText($absolute, [System.Text.Encoding]::UTF8)) } catch { Copy-Item "$pkgPath.bak-toolbox-$stamp" $pkgPath -Force; throw "package.json verification failed; restored backup" }
+try { [void]([System.IO.File]::ReadAllText($absolute, [System.Text.Encoding]::UTF8) | ConvertFrom-Json) } catch { Copy-Item "$pkgPath.bak-toolbox-$stamp" $pkgPath -Force; throw "package.json verification failed; restored backup" }
 
 Write-Host "installed $name"
 Write-Host "  store : $store"
