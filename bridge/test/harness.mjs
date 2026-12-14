@@ -1,4 +1,4 @@
-﻿// Unit harness for the dsh-toolbox-bridge host plugin: stubs the cordis ctx,
+// Unit harness for the dsh-toolbox-bridge host plugin: stubs the cordis ctx,
 // starts the real HTTP server and exercises send / events / approval lease.
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';

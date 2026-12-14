@@ -1,4 +1,4 @@
-﻿/**
+/**
  * dsh-toolbox-bridge — host half of DSH 工具箱 (DSH Toolbox).
  *
  * Runs inside the DSH host (cordis plugin) and exposes a token-protected

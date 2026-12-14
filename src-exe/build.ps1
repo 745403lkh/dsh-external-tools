@@ -1,4 +1,4 @@
-﻿# Build dsh-external-tools.exe with the .NET Framework compiler that ships with Windows.
+# Build dsh-external-tools.exe with the .NET Framework compiler that ships with Windows.
 # No .NET SDK, DSH, Node, or npm is required.
 
 $ErrorActionPreference = 'Stop'

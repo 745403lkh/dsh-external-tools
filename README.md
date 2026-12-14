@@ -1,4 +1,4 @@
-﻿# dsh-external-tools：DSH 外部工具 / DSH External Tools
+# dsh-external-tools：DSH 外部工具 / DSH External Tools
 
 **当前版本：1.3.0 beta2（DSH 工具箱 + 悬浮窗 HUD）**
 1.3.0 beta2 更名 **DSH 工具箱 / DSH Toolbox**，新增半透明置顶的悬浮窗 HUD 和桥接插件：实时显示当前会话的 assistant 文本流、一行输入直接发到 DSH、等待授权与任务完成时提示；1.2.0 的会话日志修复、从备份恢复、全量备份与 DSH 0.3.0 适配全部保留。

@@ -1,4 +1,4 @@
-﻿# Generates app.ico from the DeepSeek whale base icon plus a small gear/wrench badge.
+# Generates app.ico from the DeepSeek whale base icon plus a small gear/wrench badge.
 # Run from src-exe: powershell -NoProfile -ExecutionPolicy Bypass -File .\make-icon.ps1
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot

@@ -16,6 +16,14 @@ foreach ($file in 'package.json', 'cordis.patch.yml', 'README.md') {
 if (Test-Path (Join-Path $store 'lib')) { Remove-Item (Join-Path $store 'lib') -Recurse -Force }
 Copy-Item (Join-Path $src 'lib') (Join-Path $store 'lib') -Recurse -Force
 
+# Rewrite the text files without a BOM: DSH parses package.json with JSON.parse,
+# and a UTF-8 BOM from Windows PowerShell edits makes it throw.
+$noBom = New-Object System.Text.UTF8Encoding($false)
+Get-ChildItem $store -Recurse -File -Include *.json, *.js, *.yml | ForEach-Object {
+    $text = [System.IO.File]::ReadAllText($_.FullName, [System.Text.Encoding]::UTF8)
+    [System.IO.File]::WriteAllText($_.FullName, $text, $noBom)
+}
+
 $link = Join-Path $Profile "node_modules\$name"
 if (Test-Path $link) {
     $item = Get-Item $link -Force
