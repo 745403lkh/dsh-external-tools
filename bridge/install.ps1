@@ -7,12 +7,23 @@ $name = 'dsh-toolbox-bridge'
 $src = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not (Test-Path (Join-Path $Profile 'package.json'))) { throw "profile not found: $Profile" }
 
-$dst = Join-Path $Profile "node_modules\$name"
-New-Item -ItemType Directory -Force -Path $dst | Out-Null
-Copy-Item (Join-Path $src 'package.json') $dst -Force
-Copy-Item (Join-Path $src 'cordis.patch.yml') $dst -Force
-if (Test-Path (Join-Path $src 'README.md')) { Copy-Item (Join-Path $src 'README.md') $dst -Force }
-Copy-Item (Join-Path $src 'lib') (Join-Path $dst 'lib') -Recurse -Force
+# Keep the installed copy outside the profile so a later pnpm install can link to it.
+$store = Join-Path $env:LOCALAPPDATA "dsh-toolbox\bridge"
+New-Item -ItemType Directory -Force -Path $store | Out-Null
+foreach ($file in 'package.json', 'cordis.patch.yml', 'README.md') {
+    if (Test-Path (Join-Path $src $file)) { Copy-Item (Join-Path $src $file) $store -Force }
+}
+if (Test-Path (Join-Path $store 'lib')) { Remove-Item (Join-Path $store 'lib') -Recurse -Force }
+Copy-Item (Join-Path $src 'lib') (Join-Path $store 'lib') -Recurse -Force
+
+$link = Join-Path $Profile "node_modules\$name"
+if (Test-Path $link) {
+    $item = Get-Item $link -Force
+    if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { cmd /c rmdir "$link" | Out-Null }
+    else { Remove-Item $link -Recurse -Force }
+}
+New-Item -ItemType Directory -Force -Path (Split-Path $link) | Out-Null
+cmd /c mklink /J "$link" "$store" | Out-Null
 
 $pkgPath = Join-Path $Profile 'package.json'
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -20,15 +31,16 @@ Copy-Item $pkgPath "$pkgPath.bak-toolbox-$stamp" -Force
 
 $json = Get-Content $pkgPath -Raw -Encoding UTF8 | ConvertFrom-Json
 if ($null -eq $json.dependencies) { $json | Add-Member -NotePropertyName dependencies -NotePropertyValue ([pscustomobject]@{}) }
-if (-not $json.dependencies.PSObject.Properties.Name.Contains($name)) {
-    $json.dependencies | Add-Member -NotePropertyName $name -NotePropertyValue ("link:" + ($dst -replace '\\', '/'))
-}
+$spec = 'link:' + ($store -replace '\\', '/')
+$json.dependencies | Add-Member -NotePropertyName $name -NotePropertyValue $spec -Force
 if (-not $NoBundles) {
     $bundles = @($json.dsh.profile.bundles)
     if ($bundles -notcontains $name) { $json.dsh.profile.bundles = @($bundles + $name) }
 }
 $json | ConvertTo-Json -Depth 30 | Set-Content $pkgPath -Encoding UTF8
 
-Write-Host "installed $name -> $dst"
-Write-Host "profile updated: $pkgPath (backup: $pkgPath.bak-toolbox-$stamp)"
-Write-Host "restart DSH, then open DSH 工具箱 HUD (--hud) and look for '已连接' in the HUD header."
+Write-Host "installed $name"
+Write-Host "  store : $store"
+Write-Host "  link  : $link"
+Write-Host "profile : $pkgPath (backup: $pkgPath.bak-toolbox-$stamp)"
+Write-Host "Restart DSH, then open DSH 工具箱 HUD (--hud); header should show '已连接 · v1.3.0-beta1'."

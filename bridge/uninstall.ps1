@@ -3,8 +3,12 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $name = 'dsh-toolbox-bridge'
-$dst = Join-Path $Profile "node_modules\$name"
-if (Test-Path $dst) { Remove-Item $dst -Recurse -Force }
+$link = Join-Path $Profile "node_modules\$name"
+if (Test-Path $link) {
+    $item = Get-Item $link -Force
+    if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { cmd /c rmdir "$link" | Out-Null }
+    else { Remove-Item $link -Recurse -Force }
+}
 $pkgPath = Join-Path $Profile 'package.json'
 if (Test-Path $pkgPath) {
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -16,4 +20,4 @@ if (Test-Path $pkgPath) {
     $json.dsh.profile.bundles = @(@($json.dsh.profile.bundles) | Where-Object { $_ -ne $name })
     $json | ConvertTo-Json -Depth 30 | Set-Content $pkgPath -Encoding UTF8
 }
-Write-Host "removed $name; restart DSH."
+Write-Host "removed $name from $Profile; restart DSH."
