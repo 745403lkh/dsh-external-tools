@@ -190,6 +190,20 @@ namespace WpfShell
             }
         }
 
+        private void Bridge_Click(object sender, RoutedEventArgs e)
+        {
+            string profile = (controller.Store == null || string.IsNullOrEmpty(controller.Store.ProfileDir))
+                ? BridgeInstaller.DefaultProfile : controller.Store.ProfileDir;
+            bool installed = BridgeInstaller.IsInstalled(profile);
+            string question = installed
+                ? "要卸载桥接插件吗？\n\n" + profile
+                : "要把桥接插件安装到当前 profile 吗？\n\n" + profile + "\n\n会修改 package.json（自动备份），重启 DSH 后生效。";
+            if (MessageBox.Show(question, "DSH 工具箱 · 桥接插件", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            string message;
+            bool ok = installed ? BridgeInstaller.Uninstall(profile, out message) : BridgeInstaller.Install(profile, out message);
+            MessageBox.Show(message, ok ? "完成" : "失败", MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Error);
+        }
+
         private void UpdateLanguageButton()
         {
             string mode = L.Mode == L.LanguageMode.Chinese

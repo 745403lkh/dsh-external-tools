@@ -1,6 +1,6 @@
-{
+﻿{
   "name": "dsh-toolbox-bridge",
-  "version": "1.3.0-beta1",
+  "version": "1.3.0-beta2",
   "type": "module",
   "private": true,
   "description": "Host bridge for DSH 工具箱: forwards assistant stream, approvals and one-line prompts over a token-protected loopback HTTP API.",

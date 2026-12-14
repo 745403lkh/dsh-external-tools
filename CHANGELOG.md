@@ -1,5 +1,35 @@
 # 更新日志 / Changelog
 
+## [1.3.0-beta2] - 2026-12-14
+
+修 beta1 安装桥接插件把 profile 的 `package.json` 写成 **UTF-8 BOM**，导致 DSH 重启时 `JSON.parse` 失败（`SyntaxError: Unexpected token '﻿'`）、插件也进不了列表的问题。
+
+### 中文
+
+**修复**
+- `bridge/install.ps1`、`uninstall.ps1` 改为用 `UTF8Encoding($false)` 写 `package.json`（无 BOM），写之前用 `JSON.parse` 验证，失败自动还原备份
+- 工具箱新增内置「桥接插件：安装/卸载」按钮（`BridgeInstaller.cs`），不再依赖 PowerShell：复制到 `%LOCALAPPDATA%\dsh-toolbox\bridge`、建 junction、改 `package.json` 为无 BOM 的 UTF-8 并校验后再覆盖
+- 安装/卸载前读入时会剥掉旧文件可能带的 BOM
+
+**说明**
+- beta1 的启动报错根因是 install.ps1 在 Windows PowerShell 5.1 下 `Set-Content -Encoding UTF8` 加了 BOM；DSH 读取 profile `package.json` 用的是 `JSON.parse`
+- 已装过 beta1 的机器：先在工具箱点「桥接插件：安装/卸载」选中已安装项卸载，再安装一次；或直接运行新的 install.ps1
+- 桥接插件版本号与工具箱一致：`1.3.0-beta2`
+
+### English
+
+Fixes the beta1 bridge installer writing the profile `package.json` as **UTF-8 with BOM**, which made DSH's `JSON.parse` fail on restart and kept the plugin out of the list.
+
+**Fixed**
+- `bridge/install.ps1` and `uninstall.ps1` now write with `UTF8Encoding($false)`, verify with `JSON.parse`, and restore the backup on failure
+- Built-in "桥接插件：安装/卸载" button in the toolbox (`BridgeInstaller.cs`) no longer depends on PowerShell: copies to `%LOCALAPPDATA%\dsh-toolbox\bridge`, creates the junction, edits `package.json` without a BOM and verifies before replacing
+- Existing BOMs are stripped on read
+
+**Notes**
+- Root cause: under Windows PowerShell 5.1 `Set-Content -Encoding UTF8` writes a BOM
+- If beta1 was installed: use the toolbox button to uninstall then install again, or re-run the fixed install.ps1
+- Plugin version stays in lockstep: `1.3.0-beta2`
+
 ## [1.3.0-beta1] - 2026-12-14
 
 更名 **DSH 工具箱 / DSH Toolbox**，第一个 1.3.0 测试版：悬浮窗 HUD + 桥接插件 + 授权/完成提示。

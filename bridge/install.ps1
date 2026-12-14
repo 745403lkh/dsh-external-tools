@@ -29,7 +29,7 @@ $pkgPath = Join-Path $Profile 'package.json'
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 Copy-Item $pkgPath "$pkgPath.bak-toolbox-$stamp" -Force
 
-$json = Get-Content $pkgPath -Raw -Encoding UTF8 | ConvertFrom-Json
+$json = [System.IO.File]::ReadAllText($pkgPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
 if ($null -eq $json.dependencies) { $json | Add-Member -NotePropertyName dependencies -NotePropertyValue ([pscustomobject]@{}) }
 $spec = 'link:' + ($store -replace '\\', '/')
 $json.dependencies | Add-Member -NotePropertyName $name -NotePropertyValue $spec -Force
@@ -37,10 +37,12 @@ if (-not $NoBundles) {
     $bundles = @($json.dsh.profile.bundles)
     if ($bundles -notcontains $name) { $json.dsh.profile.bundles = @($bundles + $name) }
 }
-$json | ConvertTo-Json -Depth 30 | Set-Content $pkgPath -Encoding UTF8
+$absolute = [System.IO.Path]::GetFullPath($pkgPath)
+[System.IO.File]::WriteAllText($absolute, ($json | ConvertTo-Json -Depth 30), (New-Object System.Text.UTF8Encoding($false)))
+try { [void][System.Text.Json.JsonDocument]::Parse([System.IO.File]::ReadAllText($absolute, [System.Text.Encoding]::UTF8)) } catch { Copy-Item "$pkgPath.bak-toolbox-$stamp" $pkgPath -Force; throw "package.json verification failed; restored backup" }
 
 Write-Host "installed $name"
 Write-Host "  store : $store"
 Write-Host "  link  : $link"
 Write-Host "profile : $pkgPath (backup: $pkgPath.bak-toolbox-$stamp)"
-Write-Host "Restart DSH, then open DSH 工具箱 HUD (--hud); header should show '已连接 · v1.3.0-beta1'."
+Write-Host "Restart DSH, then open DSH Toolbox HUD (--hud); the header shows the connected version."

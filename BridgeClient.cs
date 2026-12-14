@@ -31,7 +31,7 @@ namespace WpfShell
     /// </summary>
     public class BridgeClient : IDisposable
     {
-        public const string ExpectedVersion = "1.3.0-beta1";
+        public const string ExpectedVersion = "1.3.0-beta2";
 
         private readonly HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
         private readonly CancellationTokenSource cts = new CancellationTokenSource();
@@ -54,6 +54,8 @@ namespace WpfShell
         {
             get
             {
+                string over = Environment.GetEnvironmentVariable("DSH_TOOLBOX_STATE_DIR");
+                if (!string.IsNullOrEmpty(over)) return over;
                 return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "dsh-toolbox");
             }
         }
