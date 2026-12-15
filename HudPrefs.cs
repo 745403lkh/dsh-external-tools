@@ -20,6 +20,10 @@ namespace WpfShell
         // 0 = concise (chat only), 1 = standard (+ thinking, tool names), 2 = detailed (+ arguments, results)
         public int Detail { get; set; } = 2;
         public Dictionary<string, HotkeySpec> Hotkeys { get; set; } = new Dictionary<string, HotkeySpec>();
+        public string TextColor { get; set; } = "#E5E7EB";
+        public string BackgroundColor { get; set; } = "#111827";
+        // 0..100: how strongly the text colour is applied (lower blends toward the background)
+        public int TextDepth { get; set; } = 100;
 
         public static string FilePath
         {

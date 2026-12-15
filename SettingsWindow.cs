@@ -78,6 +78,67 @@ namespace WpfShell
             };
             root.Children.Add(detailBox);
 
+            root.Children.Add(Label("悬浮窗外观"));
+            FrameworkElement MakeColorRow(string caption, string current, string[] hexes, Action<string> apply)
+            {
+                StackPanel panel = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
+                panel.Children.Add(new TextBlock
+                {
+                    Text = caption,
+                    FontSize = 11,
+                    Foreground = new SolidColorBrush(Color.FromRgb(55, 65, 81)),
+                    Margin = new Thickness(0, 0, 0, 3)
+                });
+                StackPanel row = new StackPanel { Orientation = Orientation.Horizontal };
+                ComboBox presets = new ComboBox { Width = 176, Height = 26, FontSize = 11, VerticalContentAlignment = VerticalAlignment.Center };
+                foreach (string hex in hexes) presets.Items.Add(hex);
+                int index = Array.FindIndex(hexes, delegate (string h) { return string.Equals(h, current, StringComparison.OrdinalIgnoreCase); });
+                if (index >= 0) presets.SelectedIndex = index;
+                TextBox hexBox = new TextBox { Width = 96, Height = 26, FontSize = 11, Margin = new Thickness(8, 0, 0, 0), Text = current };
+                presets.SelectionChanged += delegate
+                {
+                    if (loading || presets.SelectedIndex < 0) return;
+                    hexBox.Text = (string)presets.SelectedItem;
+                };
+                hexBox.TextChanged += delegate
+                {
+                    if (loading) return;
+                    string normalized = HudColors.Normalize(hexBox.Text);
+                    if (normalized != null) apply(normalized);
+                };
+                row.Children.Add(presets);
+                row.Children.Add(hexBox);
+                panel.Children.Add(row);
+                return panel;
+            }
+
+            root.Children.Add(MakeColorRow("字体颜色（下拉预设，或直接输入 #RRGGBB）", prefs.TextColor,
+                new string[] { "#E5E7EB", "#FFFFFF", "#BFDBFE", "#BBF7D0", "#FDE68A", "#FBCFE8", "#FDBA74", "#C4B5FD" },
+                delegate (string hex) { HudPrefs p = HudPrefs.Load(); p.TextColor = hex; p.Save(); }));
+            root.Children.Add(MakeColorRow("背景颜色（下拉预设，或直接输入 #RRGGBB）", prefs.BackgroundColor,
+                new string[] { "#111827", "#000000", "#1E1B4B", "#052E16", "#1F2937", "#3B2A20", "#0F172A", "#3B0764" },
+                delegate (string hex) { HudPrefs p = HudPrefs.Load(); p.BackgroundColor = hex; p.Save(); }));
+
+            root.Children.Add(Label("文字深浅（相对背景，100% 为原色）"));
+            Grid depthRow = new Grid { Margin = new Thickness(0, 0, 0, 14) };
+            depthRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            depthRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Slider depthSlider = new Slider { Minimum = 20, Maximum = 100, Value = Math.Max(20, Math.Min(100, prefs.TextDepth)), VerticalAlignment = VerticalAlignment.Center };
+            TextBlock depthValue = new TextBlock { Width = 42, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(Color.FromRgb(55, 65, 81)), FontSize = 11 };
+            depthSlider.ValueChanged += delegate
+            {
+                depthValue.Text = Math.Round(depthSlider.Value) + "%";
+                if (loading) return;
+                HudPrefs p = HudPrefs.Load();
+                p.TextDepth = (int)Math.Round(depthSlider.Value);
+                p.Save();
+            };
+            depthRow.Children.Add(depthSlider);
+            Grid.SetColumn(depthValue, 1);
+            depthRow.Children.Add(depthValue);
+            root.Children.Add(depthRow);
+            depthValue.Text = Math.Round(depthSlider.Value) + "%";
+
             root.Children.Add(Label("悬浮窗透明度"));
             Grid opacityRow = new Grid { Margin = new Thickness(0, 0, 0, 14) };
             opacityRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

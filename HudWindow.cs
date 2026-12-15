@@ -48,6 +48,9 @@ namespace WpfShell
         private bool clickThrough;
         private bool notifyEnabled = true;
         private int detail = 2;
+        private Color textColor = Color.FromRgb(229, 231, 235);
+        private Color backgroundColor = Color.FromRgb(17, 24, 39);
+        private int textDepth = 100;
         private bool manualSession;
         private bool suppressSessionChange;
         private double opacity = 0.88;
@@ -270,8 +273,9 @@ namespace WpfShell
 
         private void ApplyOpacity()
         {
-            Color c = Color.FromRgb(17, 24, 39);
+            Color c = backgroundColor;
             shellBrush.Color = Color.FromArgb((byte)Math.Max(60, Math.Min(255, opacity * 255)), c.R, c.G, c.B);
+            conversationText.Foreground = new SolidColorBrush(HudColors.Mix(textColor, backgroundColor, textDepth));
             conversationText.FontSize = fontSize;
             conversationText.LineHeight = fontSize * 1.45;
             inputBox.FontSize = fontSize;
@@ -728,6 +732,9 @@ namespace WpfShell
                 if (prefs.Opacity >= 0.3 && prefs.Opacity <= 1) opacity = prefs.Opacity;
                 if (prefs.FontSize >= 10 && prefs.FontSize <= 20) fontSize = prefs.FontSize;
                 detail = Math.Max(0, Math.Min(2, prefs.Detail));
+                textColor = HudColors.Parse(prefs.TextColor, textColor);
+                backgroundColor = HudColors.Parse(prefs.BackgroundColor, backgroundColor);
+                textDepth = Math.Max(0, Math.Min(100, prefs.TextDepth));
                 bool notifyChanged = notifyEnabled != prefs.Notify;
                 notifyEnabled = prefs.Notify;
                 if (clickThrough != prefs.ClickThrough) SetClickThrough(prefs.ClickThrough);
@@ -780,6 +787,9 @@ namespace WpfShell
                 clickThrough = prefs.ClickThrough;
                 notifyEnabled = prefs.Notify;
                 detail = Math.Max(0, Math.Min(2, prefs.Detail));
+                textColor = HudColors.Parse(prefs.TextColor, textColor);
+                backgroundColor = HudColors.Parse(prefs.BackgroundColor, backgroundColor);
+                textDepth = Math.Max(0, Math.Min(100, prefs.TextDepth));
             }
             catch { }
         }
@@ -800,6 +810,9 @@ namespace WpfShell
                 prefs.ClickThrough = clickThrough;
                 prefs.Notify = notifyEnabled;
                 prefs.Detail = detail;
+                prefs.TextColor = HudColors.ToHex(textColor);
+                prefs.BackgroundColor = HudColors.ToHex(backgroundColor);
+                prefs.TextDepth = textDepth;
                 prefs.Save();
             }
             catch { }

@@ -1,5 +1,34 @@
 # 更新日志 / Changelog
 
+## [1.3.0-beta10] - 2026-12-15
+
+悬浮窗外观个性化：字体颜色、背景颜色、文字深浅。
+
+### 中文
+
+**新增**
+- 设置 → 「悬浮窗外观」：
+  - **字体颜色**：预设色板（浅灰 / 白 / 浅蓝 / 浅绿 / 浅黄 / 粉 / 橙 / 紫），也可直接输入 `#RRGGBB`
+  - **背景颜色**：预设色板（深蓝 / 黑 / 深紫 / 深绿 / 深灰 / 深棕 / 藏青 / 紫），也可直接输入 `#RRGGBB`
+  - **文字深浅**：滑杆 20–100%，把文字颜色按比例与背景混合（100% 为所选文字色原色，越低越淡）
+- 改动立即应用到已打开的悬浮窗；保存到 `hud.json` 的 `TextColor` / `BackgroundColor` / `TextDepth`
+- 默认 `#E5E7EB` / `#111827` / 100，与之前外观一致
+
+**说明**
+- 工具箱与桥接插件版本一致：`1.3.0-beta10`；桥接插件接口无变化
+
+### English
+
+HUD appearance personalisation: text colour, background colour, text depth.
+
+**Added**
+- Settings → "悬浮窗外观": text colour preset swatches or `#RRGGBB` input, background colour presets or hex input, and a 20–100% text-depth slider that blends the text colour toward the background
+- Applied immediately; saved as `TextColor` / `BackgroundColor` / `TextDepth` in `hud.json`
+- Defaults `#E5E7EB` / `#111827` / 100 match the previous look
+
+**Notes**
+- `1.3.0-beta10`, no bridge interface change
+
 ## [1.3.0-beta9] - 2026-12-15
 
 悬浮窗加「全屏」按钮；快捷键可在设置里调整，并新增多个悬浮窗快捷键。
