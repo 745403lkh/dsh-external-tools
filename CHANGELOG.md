@@ -1,5 +1,30 @@
 # 更新日志 / Changelog
 
+## [1.3.0-beta4] - 2026-12-15
+
+修 beta3 悬浮窗的会话下拉（顶部那一行）显示成一条白底浅字的空条：WPF 默认 ComboBox 的框体是浅色的，浅色文字看不见。
+
+### 中文
+
+**修复**
+- 会话下拉改为浅底深字（白底 `#FFFFFF`、文字 `#111827`、灰边），选中会话的标题可见；下拉项保持白底深色
+- 其他不变（beta3 的会话切换 / 通知开关 / 状态胶囊 / 左侧滚动 / 插件卡片 logo 与双语）
+
+**说明**
+- 工具箱与桥接插件版本号一致：`1.3.0-beta4`
+- 只改了 HUD 的控件配色
+
+### English
+
+Fixes the beta3 HUD conversation dropdown rendering as a blank white strip with nearly invisible light text: WPF's default ComboBox box is light.
+
+**Fixed**
+- The dropdown now uses dark text on a white box (`#FFFFFF` background, `#111827` text, grey border) so the selected conversation title is visible
+
+**Notes**
+- Toolbox and bridge plugin both `1.3.0-beta4`
+- Colour-only change in the HUD
+
 ## [1.3.0-beta3] - 2026-12-15
 
 悬浮窗可用性更新：会话切换、通知开关、主窗口状态胶囊、左侧滚动；桥接插件卡片补 logo 和双语说明。

@@ -164,9 +164,11 @@ namespace WpfShell
                 Margin = new Thickness(0, 0, 0, 6),
                 Height = 26,
                 FontSize = 11,
-                Foreground = new SolidColorBrush(Color.FromRgb(229, 231, 235)),
-                Background = new SolidColorBrush(Color.FromArgb(36, 255, 255, 255)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(70, 255, 255, 255)),
+                Padding = new Thickness(6, 2, 6, 2),
+                // Default WPF ComboBox paints its box light, so the text must be dark.
+                Foreground = new SolidColorBrush(Color.FromRgb(17, 24, 39)),
+                Background = Brushes.White,
+                BorderBrush = new SolidColorBrush(Color.FromRgb(209, 213, 219)),
                 BorderThickness = new Thickness(1)
             };
             Style sessionItemStyle = new Style(typeof(ComboBoxItem));

@@ -19,6 +19,7 @@ Old packages removed from the workspace are listed below with their hashes, so a
 | 1.3.0-beta1 | `dsh-toolbox-1.3.0-beta1.exe` | 147,369,576 | `6312AA4214570A7233F958C6036F0A5DE565CE05D4A15E806BCE2D0D30AC173D` | 保留在 `releases/1.3.0-beta1/`（在测，含桥接插件 `bridge/`） |
 | 1.3.0-beta2 | `dsh-toolbox-1.3.0-beta2.exe` | 147,373,672 | `5880A85EFD75F5DA5FE6D4B3D5870172D5B2110318B784F9FA66DFDB977B07BE` | 保留在 `releases/1.3.0-beta2/`（在测，修 BOM 安装问题） |
 | 1.3.0-beta3 | `dsh-toolbox-1.3.0-beta3.exe` | 147,381,864 | `F5240540157B2E9B60ABB5D40586413E509A6ED79C463AB62E187DA36FA38E9F` | 保留在 `releases/1.3.0-beta3/`（在测，会话切换/状态胶囊/通知开关） |
+| 1.3.0-beta4 | `dsh-toolbox-1.3.0-beta4.exe` | 147,381,864 | `C0979D6BDF2244F9D6EC8DB3A6700FCB26739EA7B2B661CD7E622E286C0E186D` | 保留在 `releases/1.3.0-beta4/`（在测，修 HUD 会话下拉配色） |
 
 约定 / Rules：
 
