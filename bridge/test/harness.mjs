@@ -47,6 +47,14 @@ ev = await fetch(base + '/events?since=' + (ev.lastId || 0), { headers: h }).the
 const types = ev.events.filter((e) => ["user-sent", "approval", "approval-ended"].indexOf(e.type) < 0).map((e) => e.type).join(',');
 check('stream events', types === 'assistant-delta,assistant-delta,turn-end' && ev.events.filter((e) => e.type === 'assistant-delta').map((e) => e.text).join('') === '你好，世界');
 
+for (const fn of listeners['agent/assistant-stream']) fn({ agent: { session: { id: 'session-test' } }, frame: { chunk: { type: 'reasoning-delta', text: '想一下' } } });
+const sess = { id: 'session-test' };
+for (const fn of listeners['session/event']) fn(sess, { type: 'tool/call', data: { callId: 'c1', name: 'pwsh', arguments: '{"command":"dir"}' } });
+for (const fn of listeners['session/event']) fn(sess, { type: 'tool/result', data: { message: { toolCallId: 'c1', content: [{ type: 'text', text: 'out1' }] } } });
+ev = await fetch(base + '/events?since=' + (ev.lastId || 0), { headers: h }).then(j);
+const rich = ev.events.map((e) => e.type).join(',');
+check('reasoning + tool events', rich === 'reasoning-delta,tool-call,tool-result' && ev.events[0].text === '想一下' && ev.events[1].name === 'pwsh' && ev.events[1].arguments.includes('dir') && ev.events[2].text === 'out1' && ev.events[2].callId === 'c1');
+
 // Approval: the listener claims and waits; the HTTP answer resolves it.
 const ac = new AbortController();
 const approvalRequest = { toolName: 'pwsh', command: 'rm -rf ./tmp', agent: { session: { id: 'session-test' } }, signal: ac.signal };

@@ -22,6 +22,9 @@ namespace WpfShell
         public string Outcome;
         public long ExpiresAt;
         public string Error;
+        public string CallId;
+        public string Name;
+        public string Arguments;
     }
 
     /// <summary>
@@ -31,7 +34,7 @@ namespace WpfShell
     /// </summary>
     public class BridgeClient : IDisposable
     {
-        public const string ExpectedVersion = "1.3.0-beta5";
+        public const string ExpectedVersion = "1.3.0-beta6";
 
         private readonly HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
         private readonly CancellationTokenSource cts = new CancellationTokenSource();
@@ -178,6 +181,9 @@ namespace WpfShell
             ev.Reason = GetString(item, "reason");
             ev.Outcome = GetString(item, "outcome");
             ev.Error = GetString(item, "error");
+            ev.CallId = GetString(item, "callId");
+            ev.Name = GetString(item, "name");
+            ev.Arguments = GetString(item, "arguments");
             if (item.TryGetProperty("expiresAt", out JsonElement exp) && exp.ValueKind == JsonValueKind.Number) ev.ExpiresAt = exp.GetInt64();
             return ev;
         }

@@ -1,5 +1,36 @@
 # 更新日志 / Changelog
 
+## [1.3.0-beta6] - 2026-12-15
+
+悬浮窗用于看 DSH 操作电脑的详情：新增思考过程与操作过程（工具调用 + 结果）；窗口可拖边缘放大缩小。
+
+### 中文
+
+**新增**
+- HUD 对话流里加入：**💭 思考**（reasoning 流式文本）、**🔧 操作 <工具名>**（工具名 + 参数，如 `pwsh {"command":…}`）、**↳ 结果**（工具输出或错误）
+- 桥接插件 `agent/assistant-stream` 增加 `reasoning-delta` 转发；新增 `ctx.on('session/event')` 监听，把 `tool/call`、`tool/result`（含错误）推给工具箱；跳过 30 秒以前的回放事件
+- HUD 保留最近 60 条记录、显示最近 40 条；思考/结果/参数各有截断长度
+- 窗口大小调整：拖四边或四角（8 px 边缘，光标变 ←→/↑↓/斜向），最小 360×150；松手后记住大小。气泡/穿透/关闭等按钮不变
+- `BridgeEvent` 增加 `CallId`、`Name`、`Arguments`
+
+**说明**
+- 工具箱与桥接插件版本一致：`1.3.0-beta6`；桥接插件有接口扩展（新事件类型），需要同时更新 store 里的插件并重启 DSH
+- 观察：`session/event` 事件的时间戳若超过 30 秒会被丢弃，避免打开时刷出旧历史
+
+### English
+
+The HUD now shows what DSH is doing: reasoning and tool activity (calls + results), and the window can be resized from its edges.
+
+**Added**
+- HUD stream entries: **💭 思考** (streaming reasoning), **🔧 操作 <tool>** (tool name + arguments), **↳ 结果** (tool output or error)
+- Bridge forwards `reasoning-delta` from `agent/assistant-stream`; listens to `session/event` for `tool/call` and `tool/result` (with error); skips replayed events older than 30 seconds
+- HUD keeps the last 60 entries and renders the last 40, with per-kind truncation
+- Resize by dragging any edge/corner (8 px hit zone, resize cursors, min 360×150); size is remembered
+- `BridgeEvent` adds `CallId`, `Name`, `Arguments`
+
+**Notes**
+- Toolbox and bridge plugin both `1.3.0-beta6`; the bridge event protocol is extended — update the store plugin and restart DSH
+
 ## [1.3.0-beta5] - 2026-12-15
 
 悬浮窗与设置整理：通知开关搬到工具箱的设置界面；HUD 头部「隐藏」改「关闭」；悬浮窗可拖动调大小；会话切换复用修复工具的会话选择器；透明度可调。

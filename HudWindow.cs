@@ -56,10 +56,17 @@ namespace WpfShell
         private double fontSize = 12;
         private IntPtr hwnd;
         private bool hotkeyRegistered;
+        private Edge resizeEdge;
+        private Point resizeStart;
+        private double resizeStartWidth, resizeStartHeight, resizeStartLeft, resizeStartTop;
+
+        private enum Edge { None, Left, Right, Top, Bottom, TopLeft, TopRight, BottomLeft, BottomRight }
 
         private sealed class Entry
         {
+            public string Kind = "ai";
             public string Role;
+            public string Name = "";
             public string Text = "";
             public bool Done;
         }
@@ -220,6 +227,9 @@ namespace WpfShell
             SourceInitialized += OnSourceReady;
             Closed += delegate { teardown(); };
             MouseRightButtonUp += delegate { ToggleClickThrough(); };
+            PreviewMouseLeftButtonDown += WindowPreviewMouseDown;
+            PreviewMouseMove += WindowPreviewMouseMove;
+            PreviewMouseLeftButtonUp += WindowPreviewMouseUp;
         }
 
         private static Button SmallButton(string text, Action click)
@@ -377,27 +387,61 @@ namespace WpfShell
             Dispatcher.BeginInvoke(new Action(delegate { OnBridgeEvent(ev); }));
         }
 
+        /// <summary>Follow the latest streaming session unless the user pinned one via the picker.</summary>
+        private bool FollowSession(BridgeEvent ev)
+        {
+            if (string.IsNullOrEmpty(currentSessionId)) { currentSessionId = ev.SessionId; UpdateSessionLabel(); }
+            if (!manualSession && !string.IsNullOrEmpty(ev.SessionId) && ev.SessionId != currentSessionId)
+            {
+                currentSessionId = ev.SessionId;
+                entries.Clear();
+                UpdateSessionLabel();
+            }
+            return ev.SessionId == currentSessionId;
+        }
+
         private void OnBridgeEvent(BridgeEvent ev)
         {
             try
             {
-                if (ev.Type == "assistant-delta")
+                if (ev.Type == "assistant-delta" || ev.Type == "reasoning-delta" || ev.Type == "tool-call" || ev.Type == "tool-result")
                 {
-                    if (string.IsNullOrEmpty(currentSessionId)) { currentSessionId = ev.SessionId; UpdateSessionLabel(); }
-                    if (!manualSession && !string.IsNullOrEmpty(ev.SessionId) && ev.SessionId != currentSessionId)
+                    if (!FollowSession(ev)) return;
+                    if (ev.Type == "assistant-delta")
                     {
-                        currentSessionId = ev.SessionId;
-                        entries.Clear();
-                        UpdateSessionLabel();
+                        Entry last = entries.Count > 0 ? entries[entries.Count - 1] : null;
+                        if (last == null || last.Kind != "ai" || last.Done)
+                        {
+                            last = new Entry { Kind = "ai", Role = "AI" };
+                            entries.Add(last);
+                        }
+                        last.Text += ev.Text ?? "";
                     }
-                    if (ev.SessionId != currentSessionId) return;
-                    Entry last = entries.Count > 0 ? entries[entries.Count - 1] : null;
-                    if (last == null || last.Role != "AI" || last.Done)
+                    else if (ev.Type == "reasoning-delta")
                     {
-                        last = new Entry { Role = "AI" };
-                        entries.Add(last);
+                        Entry last = entries.Count > 0 ? entries[entries.Count - 1] : null;
+                        if (last == null || last.Kind != "think" || last.Done)
+                        {
+                            last = new Entry { Kind = "think", Role = "思考" };
+                            entries.Add(last);
+                        }
+                        last.Text += ev.Text ?? "";
                     }
-                    last.Text += ev.Text ?? "";
+                    else if (ev.Type == "tool-call")
+                    {
+                        entries.Add(new Entry
+                        {
+                            Kind = "tool",
+                            Name = string.IsNullOrEmpty(ev.Name) ? "tool" : ev.Name,
+                            Text = ev.Arguments ?? "",
+                            Done = true
+                        });
+                    }
+                    else
+                    {
+                        string text = string.IsNullOrEmpty(ev.Error) ? (ev.Text ?? "") : "出错：" + ev.Error;
+                        entries.Add(new Entry { Kind = "result", Text = text, Done = true });
+                    }
                     TrimEntries();
                     Render();
                 }
@@ -448,28 +492,38 @@ namespace WpfShell
 
         private void AddEntry(string role, string text, bool done)
         {
-            entries.Add(new Entry { Role = role, Text = text, Done = done });
+            entries.Add(new Entry { Kind = role == "AI" ? "ai" : "user", Role = role, Text = text, Done = done });
             TrimEntries();
             Render();
         }
 
         private void TrimEntries()
         {
-            const int keep = 8;
+            const int keep = 60;
             while (entries.Count > keep) entries.RemoveAt(0);
         }
 
         private void Render()
         {
             StringBuilder builder = new StringBuilder();
-            int start = Math.Max(0, entries.Count - 6);
+            int start = Math.Max(0, entries.Count - 40);
             for (int i = start; i < entries.Count; i++)
             {
                 Entry entry = entries[i];
                 string text = entry.Text ?? "";
-                if (text.Length > 700) text = "…" + text.Substring(text.Length - 700);
+                if (entry.Kind == "tool" && text.Length > 260) text = text.Substring(0, 260) + "…";
+                else if (entry.Kind == "result" && text.Length > 900) text = text.Substring(0, 900) + "…";
+                else if (entry.Kind == "think" && text.Length > 1600) text = text.Substring(0, 1600) + "…";
+                else if (text.Length > 700) text = "…" + text.Substring(text.Length - 700);
                 if (builder.Length > 0) builder.Append("\n\n");
-                builder.Append(entry.Role == "AI" ? "AI： " : "你： ");
+                switch (entry.Kind)
+                {
+                    case "user": builder.Append("你： "); break;
+                    case "think": builder.Append("💭 思考： "); break;
+                    case "tool": builder.Append("🔧 操作 " + (string.IsNullOrEmpty(entry.Name) ? "" : entry.Name + "： ")); break;
+                    case "result": builder.Append("↳ 结果： "); break;
+                    default: builder.Append("AI： "); break;
+                }
                 builder.Append(text.TrimEnd());
             }
             conversationText.Text = builder.Length == 0 ? "等待 DSH 输出…" : builder.ToString();
@@ -565,6 +619,7 @@ namespace WpfShell
                 {
                     entries.Add(new Entry
                     {
+                        Kind = message.Role == "AI" ? "ai" : "user",
                         Role = message.Role == "AI" ? "AI" : "你",
                         Text = message.Text ?? "",
                         Done = true
@@ -651,6 +706,114 @@ namespace WpfShell
                 prefs.Save();
             }
             catch { }
+        }
+
+        private Point ToDip(Point screenPoint)
+        {
+            try
+            {
+                PresentationSource source = PresentationSource.FromVisual(this);
+                if (source != null && source.CompositionTarget != null)
+                    return source.CompositionTarget.TransformFromDevice.Transform(screenPoint);
+            }
+            catch { }
+            return screenPoint;
+        }
+
+        private Edge HitEdge(Point p)
+        {
+            const double b = 8;
+            bool left = p.X <= b;
+            bool right = p.X >= ActualWidth - b;
+            bool top = p.Y <= b;
+            bool bottom = p.Y >= ActualHeight - b;
+            if (left && top) return Edge.TopLeft;
+            if (right && top) return Edge.TopRight;
+            if (left && bottom) return Edge.BottomLeft;
+            if (right && bottom) return Edge.BottomRight;
+            if (left) return Edge.Left;
+            if (right) return Edge.Right;
+            if (top) return Edge.Top;
+            if (bottom) return Edge.Bottom;
+            return Edge.None;
+        }
+
+        private static bool Has(Edge edge, Edge side)
+        {
+            if (side == Edge.Left) return edge == Edge.Left || edge == Edge.TopLeft || edge == Edge.BottomLeft;
+            if (side == Edge.Right) return edge == Edge.Right || edge == Edge.TopRight || edge == Edge.BottomRight;
+            if (side == Edge.Top) return edge == Edge.Top || edge == Edge.TopLeft || edge == Edge.TopRight;
+            return edge == Edge.Bottom || edge == Edge.BottomLeft || edge == Edge.BottomRight;
+        }
+
+        private static Cursor CursorFor(Edge edge)
+        {
+            switch (edge)
+            {
+                case Edge.Left:
+                case Edge.Right: return Cursors.SizeWE;
+                case Edge.Top:
+                case Edge.Bottom: return Cursors.SizeNS;
+                case Edge.TopLeft:
+                case Edge.BottomRight: return Cursors.SizeNWSE;
+                case Edge.TopRight:
+                case Edge.BottomLeft: return Cursors.SizeNESW;
+                default: return null;
+            }
+        }
+
+        /// <summary>Borderless transparent windows do not get the OS resize border, so drag-resize by hand.</summary>
+        private void WindowPreviewMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (clickThrough) return;
+            Point p = e.GetPosition(this);
+            Edge edge = HitEdge(p);
+            if (edge == Edge.None) return;
+            resizeEdge = edge;
+            resizeStart = ToDip(PointToScreen(p));
+            resizeStartWidth = Width;
+            resizeStartHeight = Height;
+            resizeStartLeft = Left;
+            resizeStartTop = Top;
+            CaptureMouse();
+            e.Handled = true;
+        }
+
+        private void WindowPreviewMouseMove(object sender, MouseEventArgs e)
+        {
+            if (resizeEdge == Edge.None)
+            {
+                Cursor wanted = CursorFor(HitEdge(e.GetPosition(this)));
+                if (wanted != null || Cursor != null) Cursor = wanted;
+                return;
+            }
+            Point sp = ToDip(PointToScreen(e.GetPosition(this)));
+            double dx = sp.X - resizeStart.X;
+            double dy = sp.Y - resizeStart.Y;
+            if (Has(resizeEdge, Edge.Left))
+            {
+                double width = Math.Max(MinWidth, resizeStartWidth - dx);
+                Left = resizeStartLeft + (resizeStartWidth - width);
+                Width = width;
+            }
+            if (Has(resizeEdge, Edge.Right)) Width = Math.Max(MinWidth, resizeStartWidth + dx);
+            if (Has(resizeEdge, Edge.Top))
+            {
+                double height = Math.Max(MinHeight, resizeStartHeight - dy);
+                Top = resizeStartTop + (resizeStartHeight - height);
+                Height = height;
+            }
+            if (Has(resizeEdge, Edge.Bottom)) Height = Math.Max(MinHeight, resizeStartHeight + dy);
+            e.Handled = true;
+        }
+
+        private void WindowPreviewMouseUp(object sender, MouseButtonEventArgs e)
+        {
+            if (resizeEdge == Edge.None) return;
+            resizeEdge = Edge.None;
+            ReleaseMouseCapture();
+            e.Handled = true;
+            SaveSettings();
         }
 
         private void teardown()

@@ -25,7 +25,7 @@ import { join } from 'node:path';
 
 export const name = 'dsh-toolbox-bridge';
 export const inject = ['sessionController'];
-export const VERSION = '1.3.0-beta5';
+export const VERSION = '1.3.0-beta6';
 
 const MAX_EVENTS = 400;
 const DEFAULT_LEASE_MS = 12000;
@@ -106,8 +106,52 @@ export function apply(ctx, config = {}) {
       if (chunk.type === 'text-delta' && typeof chunk.text === 'string' && chunk.text !== '') {
         push({ type: 'assistant-delta', sessionId, text: chunk.text });
       }
+      if (chunk.type === 'reasoning-delta' && typeof chunk.text === 'string' && chunk.text !== '') {
+        push({ type: 'reasoning-delta', sessionId, text: chunk.text });
+      }
     } catch {
       // A malformed frame must never break the host's stream dispatch.
+    }
+  };
+
+  function contentText(content) {
+    if (!Array.isArray(content)) return '';
+    const parts = [];
+    for (const block of content) {
+      if (block && block.type === 'text' && typeof block.text === 'string' && block.text !== '') parts.push(block.text);
+    }
+    return parts.join('\n');
+  }
+
+  // Persisted session events give the tool calls / results (and are more reliable
+  // than the stream for the "what is it doing" view).
+  const MAX_TOOL_RESULT = 1200;
+  const sessionListener = (session, event) => {
+    try {
+      if (!event || typeof event !== 'object') return;
+      const sessionId = sessionIdOf(session);
+      if (!sessionId) return;
+      // Skip replayed/seeded history: only events from the last 30 seconds.
+      if (typeof event.time === 'number' && Math.abs(Date.now() - event.time) > 30000) return;
+      const data = event.data && typeof event.data === 'object' ? event.data : {};
+      if (event.type === 'tool/call') {
+        const callId = typeof data.callId === 'string' ? data.callId : '';
+        const name = typeof data.name === 'string' ? data.name : 'tool';
+        let args = typeof data.arguments === 'string' ? data.arguments : '';
+        if (args.length > 600) args = `${args.slice(0, 600)}…`;
+        push({ type: 'tool-call', sessionId, callId, name, arguments: args });
+      } else if (event.type === 'tool/result') {
+        const message = data.message && typeof data.message === 'object' ? data.message : {};
+        const callId = typeof message.toolCallId === 'string' ? message.toolCallId : (typeof data.callId === 'string' ? data.callId : '');
+        let text = contentText(message.content);
+        if (text.length > MAX_TOOL_RESULT) text = text.slice(text.length - MAX_TOOL_RESULT);
+        const error = data.error && typeof data.error === 'object'
+          ? String(data.error.message || data.error.code || 'tool error')
+          : (typeof data.error === 'string' ? data.error : '');
+        push({ type: 'tool-result', sessionId, callId, text, error });
+      }
+    } catch {
+      // Session events are best effort; never break the host's dispatch.
     }
   };
 
@@ -233,6 +277,7 @@ export function apply(ctx, config = {}) {
 
   let detachStream = () => { };
   let detachApproval = () => { };
+  let detachSession = () => { };
   try {
     detachStream = ctx.on('agent/assistant-stream', streamListener, { global: true });
     // `global` + `prepend`: host scope and first in the waterfall, like the WeChat
@@ -242,6 +287,11 @@ export function apply(ctx, config = {}) {
     // Registration failure leaves the server off; the toolbox shows "未连接".
     push({ type: 'bridge-error', error: String(error?.message || error) });
   }
+  try {
+    detachSession = ctx.on('session/event', sessionListener);
+  } catch (error) {
+    push({ type: 'bridge-error', error: `session/event: ${String(error?.message || error)}` });
+  }
 
   let disposedOnce = false;
   const cleanup = () => {
@@ -250,6 +300,7 @@ export function apply(ctx, config = {}) {
     disposed = true;
     try { detachStream(); } catch { }
     try { detachApproval(); } catch { }
+    try { detachSession(); } catch { }
     for (const [, entry] of pending) {
       try { entry.finish(undefined); } catch { }
     }
