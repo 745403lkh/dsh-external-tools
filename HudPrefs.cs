@@ -24,6 +24,7 @@ namespace WpfShell
         public string BackgroundColor { get; set; } = "#111827";
         // 0..100: how strongly the text colour is applied (lower blends toward the background)
         public int TextDepth { get; set; } = 100;
+        public bool TransparentBackground { get; set; }
 
         public static string FilePath
         {

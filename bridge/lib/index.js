@@ -25,7 +25,7 @@ import { join } from 'node:path';
 
 export const name = 'dsh-toolbox-bridge';
 export const inject = ['sessionController'];
-export const VERSION = '1.3.0-beta10';
+export const VERSION = '1.3.0-beta11';
 
 const MAX_EVENTS = 400;
 const DEFAULT_LEASE_MS = 12000;
@@ -97,10 +97,9 @@ export function apply(ctx, config = {}) {
       const sessionId = payload?.agent?.session?.id;
       const frame = payload?.frame;
       if (!sessionId || !frame) return;
-      if (frame.type === 'end') {
-        push({ type: 'turn-end', sessionId });
-        return;
-      }
+      // Completion comes from session/event turn/end (with a reason); the stream 'end'
+      // frame also fires for steps that are not a finished turn.
+      if (frame.type === 'end') return;
       const chunk = frame.chunk;
       if (!chunk) return;
       if (chunk.type === 'text-delta' && typeof chunk.text === 'string' && chunk.text !== '') {
@@ -149,6 +148,9 @@ export function apply(ctx, config = {}) {
           ? String(data.error.message || data.error.code || 'tool error')
           : (typeof data.error === 'string' ? data.error : '');
         push({ type: 'tool-result', sessionId, callId, text, error });
+      } else if (event.type === 'turn/end') {
+        const kind = data.reason && typeof data.reason === 'object' ? data.reason.kind : data.reason;
+        push({ type: 'turn-end', sessionId, reason: typeof kind === 'string' && kind ? kind : 'completed' });
       }
     } catch {
       // Session events are best effort; never break the host's dispatch.

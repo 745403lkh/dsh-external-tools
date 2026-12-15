@@ -1,5 +1,46 @@
 # 更新日志 / Changelog
 
+## [1.3.0-beta11] - 2026-12-15
+
+通知修复与美化；悬浮窗固定文字随背景自动变色；字体/背景预设带名字；新增透明背景。
+
+### 中文
+
+**修复**
+- 任务完成通知不靠谱：不再用流式 `end` 帧（会在非完成时触发、也可能漏掉）；改为监听 `session/event` 的 `turn/end` 并读取 `reason.kind`——只有 `completed` 才通知，且只对当前会话通知
+- 点通知后 DSH 窗口比例/大小乱变：`ShowWindow(SW_RESTORE)` 会取消最大化。现在只在最小化时恢复，否则 `SW_SHOW`
+- 托盘图标改用工具箱自己的图标
+
+**新增 / 美化**
+- 自定义 **Toast 通知窗口** 代替系统旧气泡（圆角、阴影、应用图标、标题/说明、6 秒自动关、点击回到 DSH）
+- 授权弹窗加图标、标题栏样式，圆角与内边距微调
+- 悬浮窗的固定文字（标题、状态、按钮、提示、输入框、边框）根据背景明暗自适应（深底浅字 / 浅底深字），固定深浅度
+- 颜色预设带中文名字（浅灰、白色、浅蓝… / 深蓝、黑色、深紫…）
+- 设置新增 **透明背景**（不显示底色，只显示文字）
+
+**说明**
+- 工具箱与桥接插件版本一致：`1.3.0-beta11`；桥接插件 turn-end 现在带 `reason`
+- 切换穿透的提示也改用 Toast
+
+### English
+
+Notification fixes and polish; HUD chrome adapts to background lightness; colour presets carry names; transparent background.
+
+**Fixed**
+- Completion notifications: no longer from the stream `end` frame; the bridge now pushes `turn/end` from `session/event` with `reason.kind`, and only `completed` for the current session notifies
+- Clicking a notification no longer reshapes DSH: `SW_RESTORE` is only used when minimized
+- Tray icon now uses the toolbox's own icon
+
+**Added**
+- Custom Toast window instead of the plain balloon (rounded, shadow, app icon, title/text, 6 s auto-close, click focuses DSH)
+- Approval popup gets the app icon and a tidier header
+- HUD chrome text adapts to background luminance
+- Colour presets show names (浅灰/白色/…, 深蓝/黑色/…)
+- Settings: **透明背景** option
+
+**Notes**
+- `1.3.0-beta11`; turn-end events now carry `reason`
+
 ## [1.3.0-beta10] - 2026-12-15
 
 悬浮窗外观个性化：字体颜色、背景颜色、文字深浅。

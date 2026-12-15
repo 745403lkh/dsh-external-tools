@@ -28,6 +28,7 @@ namespace WpfShell
         [DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr hWnd, int index, int value);
         [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
         [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hWnd, int command);
+        [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hWnd);
 
         private const int GWL_EXSTYLE = -20;
         private const int WS_EX_TRANSPARENT = 0x20;
@@ -51,6 +52,11 @@ namespace WpfShell
         private Color textColor = Color.FromRgb(229, 231, 235);
         private Color backgroundColor = Color.FromRgb(17, 24, 39);
         private int textDepth = 100;
+        private bool transparentBackground;
+        private TextBlock titleText;
+        private TextBlock hintText;
+        private Border shellBorder;
+        private readonly List<Button> headerButtons = new List<Button>();
         private bool manualSession;
         private bool suppressSessionChange;
         private double opacity = 0.88;
@@ -121,14 +127,15 @@ namespace WpfShell
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             header.MouseLeftButtonDown += delegate { try { DragMove(); } catch { } };
             StackPanel heading = new StackPanel { Orientation = Orientation.Horizontal };
-            heading.Children.Add(new TextBlock
+            titleText = new TextBlock
             {
                 Text = "DSH 工具箱 · 悬浮窗",
                 Foreground = Brushes.White,
                 FontWeight = FontWeights.SemiBold,
                 FontSize = 12,
                 VerticalAlignment = VerticalAlignment.Center
-            });
+            };
+            heading.Children.Add(titleText);
             statusText = new TextBlock
             {
                 Text = "连接中…",
@@ -149,6 +156,10 @@ namespace WpfShell
             Button close = SmallButton("关闭", delegate { Close(); });
             buttons.Children.Add(through);
             buttons.Children.Add(close);
+            headerButtons.Add(switchSession);
+            headerButtons.Add(through);
+            headerButtons.Add(fullscreenButton);
+            headerButtons.Add(close);
             Grid.SetColumn(buttons, 1);
             header.Children.Add(buttons);
             grid.Children.Add(header);
@@ -198,17 +209,17 @@ namespace WpfShell
             Grid.SetRow(inputBox, 3);
             grid.Children.Add(inputBox);
 
-            TextBlock hint = new TextBlock
+            hintText = new TextBlock
             {
                 Text = "Enter 发送到当前会话 · 快捷键可在工具箱「设置」里调整 · 托盘可切换穿透",
                 Foreground = new SolidColorBrush(Color.FromRgb(148, 163, 184)),
                 FontSize = 10,
                 Margin = new Thickness(0, 4, 0, 0)
             };
-            Grid.SetRow(hint, 4);
-            grid.Children.Add(hint);
+            Grid.SetRow(hintText, 4);
+            grid.Children.Add(hintText);
 
-            Border shell = new Border
+            shellBorder = new Border
             {
                 CornerRadius = new CornerRadius(12),
                 Padding = new Thickness(12, 8, 12, 10),
@@ -217,7 +228,7 @@ namespace WpfShell
                 BorderThickness = new Thickness(1),
                 Child = grid
             };
-            Content = shell;
+            Content = shellBorder;
             ApplyOpacity();
 
             HudPrefs.Saved += OnPrefsSaved;
@@ -274,11 +285,29 @@ namespace WpfShell
         private void ApplyOpacity()
         {
             Color c = backgroundColor;
-            shellBrush.Color = Color.FromArgb((byte)Math.Max(60, Math.Min(255, opacity * 255)), c.R, c.G, c.B);
+            byte alpha = transparentBackground ? (byte)0 : (byte)Math.Max(60, Math.Min(255, opacity * 255));
+            shellBrush.Color = Color.FromArgb(alpha, c.R, c.G, c.B);
             conversationText.Foreground = new SolidColorBrush(HudColors.Mix(textColor, backgroundColor, textDepth));
             conversationText.FontSize = fontSize;
             conversationText.LineHeight = fontSize * 1.45;
             inputBox.FontSize = fontSize;
+            ApplyChromeColors();
+        }
+
+        /// <summary>Fixed chrome (title, buttons, hints, input) flips light/dark with the background.</summary>
+        private void ApplyChromeColors()
+        {
+            Color on = HudColors.ReadableOn(backgroundColor);
+            Brush onBrush = new SolidColorBrush(on);
+            if (titleText != null) titleText.Foreground = onBrush;
+            if (hintText != null) hintText.Foreground = new SolidColorBrush(HudColors.Mix(on, backgroundColor, 65));
+            if (sessionLabel != null) sessionLabel.Foreground = new SolidColorBrush(HudColors.Mix(on, backgroundColor, 85));
+            foreach (Button button in headerButtons) button.Foreground = onBrush;
+            inputBox.Foreground = onBrush;
+            inputBox.CaretBrush = onBrush;
+            inputBox.Background = new SolidColorBrush(Color.FromArgb(30, on.R, on.G, on.B));
+            inputBox.BorderBrush = new SolidColorBrush(Color.FromArgb(80, on.R, on.G, on.B));
+            if (shellBorder != null) shellBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(60, on.R, on.G, on.B));
         }
 
         private static string LatestSessionId()
@@ -315,7 +344,7 @@ namespace WpfShell
         private void SetupTray()
         {
             tray = new System.Windows.Forms.NotifyIcon();
-            tray.Icon = System.Drawing.SystemIcons.Application;
+            tray.Icon = LoadTrayIcon();
             tray.Text = "DSH 工具箱 · 悬浮窗";
             tray.Visible = true;
             System.Windows.Forms.ContextMenuStrip menu = new System.Windows.Forms.ContextMenuStrip();
@@ -325,6 +354,18 @@ namespace WpfShell
             tray.ContextMenuStrip = menu;
             tray.DoubleClick += delegate { ToggleShow(); };
             tray.BalloonTipClicked += delegate { FocusDsh(); };
+        }
+
+        private static System.Drawing.Icon LoadTrayIcon()
+        {
+            try
+            {
+                string exe = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
+                System.Drawing.Icon icon = System.Drawing.Icon.ExtractAssociatedIcon(exe);
+                if (icon != null) return icon;
+            }
+            catch { }
+            return System.Drawing.SystemIcons.Application;
         }
 
         private void OnSourceReady(object sender, EventArgs e)
@@ -428,7 +469,14 @@ namespace WpfShell
         private void ToggleClickThrough()
         {
             SetClickThrough(!clickThrough);
-            try { tray.ShowBalloonTip(1500, "DSH 工具箱", clickThrough ? "点击穿透：开（用显示/隐藏快捷键恢复）" : "点击穿透：关", System.Windows.Forms.ToolTipIcon.None); } catch { }
+            try
+            {
+                if (clickThrough)
+                    ToastWindow.ShowToast("点击穿透：开", "鼠标可以穿过悬浮窗；用「显示 / 隐藏」快捷键可恢复操作。", null);
+                else
+                    ToastWindow.ShowToast("点击穿透：关", "现在可以操作悬浮窗。", null);
+            }
+            catch { }
             if (IsVisible == false && clickThrough) Show();
         }
 
@@ -536,12 +584,20 @@ namespace WpfShell
                 }
                 else if (ev.Type == "turn-end")
                 {
+                    string reason = string.IsNullOrEmpty(ev.Reason) ? "completed" : ev.Reason;
                     if (ev.SessionId == currentSessionId && entries.Count > 0) entries[entries.Count - 1].Done = true;
-                    if (notifyEnabled)
+                    if (ev.SessionId == currentSessionId)
                     {
-                        try { tray.ShowBalloonTip(4000, "DSH 工具箱", "任务完成", System.Windows.Forms.ToolTipIcon.Info); } catch { }
+                        if (reason == "completed")
+                        {
+                            statusText.Text = "任务完成 · " + bridge.StatusNote;
+                            if (notifyEnabled) ToastWindow.ShowToast("任务完成", "DSH 已处理完这一轮，点击回到 DSH。", FocusDsh);
+                        }
+                        else
+                        {
+                            statusText.Text = reason == "aborted" ? "本轮已中止" : "本轮结束（" + reason + "）";
+                        }
                     }
-                    statusText.Text = "任务完成 · " + bridge.StatusNote;
                 }
                 else if (ev.Type == "approval")
                 {
@@ -627,9 +683,11 @@ namespace WpfShell
         private void UpdateStatus()
         {
             statusText.Text = bridge.StatusNote;
-            statusText.Foreground = bridge.Connected
-                ? new SolidColorBrush(Color.FromRgb(134, 239, 172))
-                : new SolidColorBrush(Color.FromRgb(252, 165, 165));
+            bool dark = HudColors.IsDark(backgroundColor);
+            if (bridge.Connected)
+                statusText.Foreground = new SolidColorBrush(dark ? Color.FromRgb(134, 239, 172) : Color.FromRgb(21, 128, 61));
+            else
+                statusText.Foreground = new SolidColorBrush(dark ? Color.FromRgb(252, 165, 165) : Color.FromRgb(185, 28, 28));
             if (bridge.Connected)
             {
                 try { var sync = bridge.SetNotificationsAsync(notifyEnabled); } catch { }
@@ -735,6 +793,7 @@ namespace WpfShell
                 textColor = HudColors.Parse(prefs.TextColor, textColor);
                 backgroundColor = HudColors.Parse(prefs.BackgroundColor, backgroundColor);
                 textDepth = Math.Max(0, Math.Min(100, prefs.TextDepth));
+                transparentBackground = prefs.TransparentBackground;
                 bool notifyChanged = notifyEnabled != prefs.Notify;
                 notifyEnabled = prefs.Notify;
                 if (clickThrough != prefs.ClickThrough) SetClickThrough(prefs.ClickThrough);
@@ -754,9 +813,12 @@ namespace WpfShell
             {
                 foreach (System.Diagnostics.Process process in System.Diagnostics.Process.GetProcessesByName("DeepSeek Harness"))
                 {
-                    if (process.MainWindowHandle == IntPtr.Zero) continue;
-                    ShowWindow(process.MainWindowHandle, 9);
-                    SetForegroundWindow(process.MainWindowHandle);
+                    IntPtr handle = process.MainWindowHandle;
+                    if (handle == IntPtr.Zero) continue;
+                    // Never SW_RESTORE a maximized window: that is what used to shrink/reshape DSH.
+                    if (IsIconic(handle)) ShowWindow(handle, 9);
+                    else ShowWindow(handle, 5);
+                    SetForegroundWindow(handle);
                     break;
                 }
             }
@@ -790,6 +852,7 @@ namespace WpfShell
                 textColor = HudColors.Parse(prefs.TextColor, textColor);
                 backgroundColor = HudColors.Parse(prefs.BackgroundColor, backgroundColor);
                 textDepth = Math.Max(0, Math.Min(100, prefs.TextDepth));
+                transparentBackground = prefs.TransparentBackground;
             }
             catch { }
         }
@@ -813,6 +876,7 @@ namespace WpfShell
                 prefs.TextColor = HudColors.ToHex(textColor);
                 prefs.BackgroundColor = HudColors.ToHex(backgroundColor);
                 prefs.TextDepth = textDepth;
+                prefs.TransparentBackground = transparentBackground;
                 prefs.Save();
             }
             catch { }
@@ -973,20 +1037,26 @@ namespace WpfShell
             FontFamily = new FontFamily("Microsoft YaHei UI, Segoe UI");
 
             StackPanel body = new StackPanel();
-            body.Children.Add(new TextBlock
+            StackPanel headerRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
+            Image badge = new Image { Width = 28, Height = 28, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+            try { badge.Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/app-256.png")); } catch { }
+            headerRow.Children.Add(badge);
+            StackPanel heading = new StackPanel();
+            heading.Children.Add(new TextBlock
             {
-                Text = "需要授权",
+                Text = "DSH 工具箱 · 需要授权",
+                FontSize = 10,
+                Foreground = new SolidColorBrush(Color.FromRgb(148, 163, 184))
+            });
+            heading.Children.Add(new TextBlock
+            {
+                Text = string.IsNullOrEmpty(ev.ToolName) ? "操作" : ev.ToolName,
                 FontSize = 14,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = Brushes.White
             });
-            body.Children.Add(new TextBlock
-            {
-                Text = string.IsNullOrEmpty(ev.ToolName) ? "操作" : ev.ToolName,
-                FontSize = 12,
-                Foreground = new SolidColorBrush(Color.FromRgb(191, 219, 254)),
-                Margin = new Thickness(0, 4, 0, 2)
-            });
+            headerRow.Children.Add(heading);
+            body.Children.Add(headerRow);
             string reason = ev.Reason ?? "";
             if (reason.Length > 400) reason = reason.Substring(0, 400) + "…";
             body.Children.Add(new TextBlock
@@ -995,7 +1065,7 @@ namespace WpfShell
                 FontSize = 12,
                 Foreground = new SolidColorBrush(Color.FromRgb(229, 231, 235)),
                 TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 0, 0, 6)
+                Margin = new Thickness(0, 4, 0, 6)
             });
 
             StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 4) };
@@ -1011,8 +1081,8 @@ namespace WpfShell
 
             Border shell = new Border
             {
-                CornerRadius = new CornerRadius(12),
-                Padding = new Thickness(14, 12, 14, 12),
+                CornerRadius = new CornerRadius(14),
+                Padding = new Thickness(16, 13, 16, 12),
                 Background = new SolidColorBrush(Color.FromArgb(246, 17, 24, 39)),
                 BorderBrush = new SolidColorBrush(Color.FromRgb(96, 165, 250)),
                 BorderThickness = new Thickness(1),
@@ -1058,9 +1128,11 @@ namespace WpfShell
             {
                 foreach (System.Diagnostics.Process process in System.Diagnostics.Process.GetProcessesByName("DeepSeek Harness"))
                 {
-                    if (process.MainWindowHandle == IntPtr.Zero) continue;
-                    ShowWindow(process.MainWindowHandle, 9);
-                    SetForegroundWindow(process.MainWindowHandle);
+                    IntPtr handle = process.MainWindowHandle;
+                    if (handle == IntPtr.Zero) continue;
+                    if (IsIconic(handle)) ShowWindow(handle, 9);
+                    else ShowWindow(handle, 5);
+                    SetForegroundWindow(handle);
                     break;
                 }
             }
@@ -1069,5 +1141,6 @@ namespace WpfShell
 
         [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
         [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hWnd, int command);
+        [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hWnd);
     }
 }

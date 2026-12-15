@@ -50,5 +50,17 @@ namespace WpfShell
                 (byte)Math.Round(text.G * w + background.G * (1 - w)),
                 (byte)Math.Round(text.B * w + background.B * (1 - w)));
         }
+
+        public static bool IsDark(Color c)
+        {
+            double luminance = (0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B) / 255.0;
+            return luminance < 0.5;
+        }
+
+        /// <summary>Near-white chrome text on dark backgrounds, near-black on light ones.</summary>
+        public static Color ReadableOn(Color background)
+        {
+            return IsDark(background) ? Color.FromRgb(243, 244, 246) : Color.FromRgb(17, 24, 39);
+        }
     }
 }

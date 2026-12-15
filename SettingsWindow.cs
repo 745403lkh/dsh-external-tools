@@ -79,7 +79,7 @@ namespace WpfShell
             root.Children.Add(detailBox);
 
             root.Children.Add(Label("悬浮窗外观"));
-            FrameworkElement MakeColorRow(string caption, string current, string[] hexes, Action<string> apply)
+            FrameworkElement MakeColorRow(string caption, string current, string[] names, string[] hexes, Action<string> apply)
             {
                 StackPanel panel = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
                 panel.Children.Add(new TextBlock
@@ -91,14 +91,14 @@ namespace WpfShell
                 });
                 StackPanel row = new StackPanel { Orientation = Orientation.Horizontal };
                 ComboBox presets = new ComboBox { Width = 176, Height = 26, FontSize = 11, VerticalContentAlignment = VerticalAlignment.Center };
-                foreach (string hex in hexes) presets.Items.Add(hex);
+                for (int i = 0; i < hexes.Length; i++) presets.Items.Add((i < names.Length ? names[i] + "  " : "") + hexes[i]);
                 int index = Array.FindIndex(hexes, delegate (string h) { return string.Equals(h, current, StringComparison.OrdinalIgnoreCase); });
                 if (index >= 0) presets.SelectedIndex = index;
                 TextBox hexBox = new TextBox { Width = 96, Height = 26, FontSize = 11, Margin = new Thickness(8, 0, 0, 0), Text = current };
                 presets.SelectionChanged += delegate
                 {
                     if (loading || presets.SelectedIndex < 0) return;
-                    hexBox.Text = (string)presets.SelectedItem;
+                    hexBox.Text = hexes[presets.SelectedIndex];
                 };
                 hexBox.TextChanged += delegate
                 {
@@ -113,11 +113,36 @@ namespace WpfShell
             }
 
             root.Children.Add(MakeColorRow("字体颜色（下拉预设，或直接输入 #RRGGBB）", prefs.TextColor,
+                new string[] { "浅灰", "白色", "浅蓝", "浅绿", "浅黄", "粉色", "橙色", "紫色" },
                 new string[] { "#E5E7EB", "#FFFFFF", "#BFDBFE", "#BBF7D0", "#FDE68A", "#FBCFE8", "#FDBA74", "#C4B5FD" },
                 delegate (string hex) { HudPrefs p = HudPrefs.Load(); p.TextColor = hex; p.Save(); }));
             root.Children.Add(MakeColorRow("背景颜色（下拉预设，或直接输入 #RRGGBB）", prefs.BackgroundColor,
+                new string[] { "深蓝", "黑色", "深紫", "深绿", "深灰", "深棕", "藏青", "暗紫" },
                 new string[] { "#111827", "#000000", "#1E1B4B", "#052E16", "#1F2937", "#3B2A20", "#0F172A", "#3B0764" },
                 delegate (string hex) { HudPrefs p = HudPrefs.Load(); p.BackgroundColor = hex; p.Save(); }));
+
+            CheckBox transparentBox = new CheckBox
+            {
+                Content = "透明背景（不显示底色，只显示文字）",
+                IsChecked = prefs.TransparentBackground,
+                FontSize = 12,
+                Margin = new Thickness(0, 0, 0, 12)
+            };
+            transparentBox.Checked += delegate
+            {
+                if (loading) return;
+                HudPrefs p = HudPrefs.Load();
+                p.TransparentBackground = transparentBox.IsChecked == true;
+                p.Save();
+            };
+            transparentBox.Unchecked += delegate
+            {
+                if (loading) return;
+                HudPrefs p = HudPrefs.Load();
+                p.TransparentBackground = transparentBox.IsChecked == true;
+                p.Save();
+            };
+            root.Children.Add(transparentBox);
 
             root.Children.Add(Label("文字深浅（相对背景，100% 为原色）"));
             Grid depthRow = new Grid { Margin = new Thickness(0, 0, 0, 14) };
