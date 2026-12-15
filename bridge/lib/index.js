@@ -25,7 +25,7 @@ import { join } from 'node:path';
 
 export const name = 'dsh-toolbox-bridge';
 export const inject = ['sessionController'];
-export const VERSION = '1.3.0-beta11';
+export const VERSION = '1.3.0';
 
 const MAX_EVENTS = 400;
 const DEFAULT_LEASE_MS = 12000;

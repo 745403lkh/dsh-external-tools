@@ -1,5 +1,38 @@
 # 更新日志 / Changelog
 
+## [1.3.0] - 2026-12-15
+
+1.3.0 正式版：去掉 beta 后缀，工具箱与桥接插件同号 `1.3.0`；桥接插件可按 `dsh-toolbox-bridge` 发布到 npm；未安装/未运行桥接插件时有明确引导。
+
+### 中文
+
+**新增**
+- 桥接插件可发布到 npm：`bridge/package.json` 移除 `private`，补 `repository` / `homepage` / `bugs` / `engines`，版本 `1.3.0`
+- 主窗口右上角状态胶囊在「未安装」时下方显示：**在插件安装输入 dsh-toolbox-bridge 即可安装桥接插件**
+- 未安装或未运行桥接插件时点「悬浮窗 HUD」会提示：**请安装或开启桥接插件**，并附安装方式
+
+**1.3.0 系列汇总**
+- 悬浮窗 HUD：对话流、思考过程、工具名/参数/结果；会话切换（复用 WorkspaceSessionPicker）；可调字号/透明度/字号颜色/背景颜色/文字深浅/透明背景；全屏与拖边调节大小；置顶授权确认条 + 自制 Toast 通知
+- 工具箱「设置」：通知开关、悬浮窗内容详细度（简洁/标准/详细）、透明度、字号、颜色与预设、透明背景、点击穿透、8 个可调整快捷键
+- 桥接插件：`/health`、`/events`、`/send`、`/approval`、`/config`；`agent/assistant-stream`（text/reasoning delta）、`session/event`（tool/call、tool/result、turn/end 带 reason）、`approval/request`
+- 修复：install.ps1 / package.json 的 UTF-8 BOM 问题、通知误报漏报、点通知导致 DSH 窗口比例变化、托盘图标
+
+**说明**
+- 桥接插件版本与工具箱一致：`1.3.0`
+- 发布 npm 前需 `npm login`，在 `bridge/` 目录执行 `npm publish`（先 `npm pack --dry-run` 检查内容）
+
+### English
+
+1.3.0 stable: the beta suffix is gone, toolbox and bridge are both `1.3.0`; the bridge can be published to npm as `dsh-toolbox-bridge`; clearer guidance when the bridge is missing or not running.
+
+**Added**
+- Bridge publish metadata: removed `private`, added `repository` / `homepage` / `bugs` / `engines`, version `1.3.0`
+- When the bridge is not installed the status capsule shows: **在插件安装输入 dsh-toolbox-bridge 即可安装桥接插件**
+- Clicking "悬浮窗 HUD" without a running bridge shows **请安装或开启桥接插件** with install steps
+
+**Notes**
+- Publish from `bridge/` with `npm publish` after `npm login` (`npm pack --dry-run` first)
+
 ## [1.3.0-beta11] - 2026-12-15
 
 通知修复与美化；悬浮窗固定文字随背景自动变色；字体/背景预设带名字；新增透明背景。

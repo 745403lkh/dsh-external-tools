@@ -177,9 +177,25 @@ namespace WpfShell
             OpenModule("about");
         }
 
-        private void Hud_Click(object sender, RoutedEventArgs e)
+        private async void Hud_Click(object sender, RoutedEventArgs e)
         {
+            // The HUD only works with the bridge plugin: tell a not-installed user how to get it.
+            BridgeState state = await BridgeProbe.CheckAsync(CurrentProfile());
+            if (state != BridgeState.Running)
+            {
+                string body = state == BridgeState.NotInstalled
+                    ? "请安装或开启桥接插件。\n\n在插件安装输入 dsh-toolbox-bridge 即可安装桥接插件。\n安装后重启 DSH，并确认插件开关已打开。"
+                    : "请安装或开启桥接插件。\n\n桥接插件已安装但没有运行：请确认 DSH 已启动、插件开关已打开，然后重试。";
+                MessageBox.Show(this, body, "DSH 工具箱", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
             HudWindow.ShowOrActivate();
+        }
+
+        private string CurrentProfile()
+        {
+            return (controller.Store == null || string.IsNullOrEmpty(controller.Store.ProfileDir))
+                ? BridgeInstaller.DefaultProfile : controller.Store.ProfileDir;
         }
 
         private DispatcherTimer bridgeTimer;
@@ -213,9 +229,7 @@ namespace WpfShell
         {
             try
             {
-                string profile = (controller.Store == null || string.IsNullOrEmpty(controller.Store.ProfileDir))
-                    ? BridgeInstaller.DefaultProfile : controller.Store.ProfileDir;
-                BridgeState state = await BridgeProbe.CheckAsync(profile);
+                BridgeState state = await BridgeProbe.CheckAsync(CurrentProfile());
                 if (state == BridgeState.Running)
                 {
                     BridgeDot.Fill = new SolidColorBrush(Color.FromRgb(34, 197, 94));
@@ -240,6 +254,7 @@ namespace WpfShell
                     BridgePillText.Foreground = new SolidColorBrush(Color.FromRgb(55, 65, 81));
                     BridgePillText.Text = "桥接插件：未安装";
                 }
+                BridgeHint.Visibility = state == BridgeState.NotInstalled ? Visibility.Visible : Visibility.Collapsed;
             }
             catch { }
         }
