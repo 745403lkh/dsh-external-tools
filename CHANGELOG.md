@@ -2,8 +2,6 @@
 
 ## [1.3.0] - 2026-12-15
 
-对比 1.2.0：更名 **DSH 工具箱 / DSH Toolbox**，新增悬浮窗 HUD、桥接插件和设置界面（含通知）。
-
 ### 中文
 
 **更名**
@@ -44,8 +42,6 @@
 - 发布 npm 前需 `npm login`，在 `bridge/` 目录执行 `npm publish`
 
 ### English
-
-Compared to 1.2.0: renamed to **DSH Toolbox**, plus a floating HUD, a bridge plugin and a settings window (including notifications).
 
 **Renamed**
 - DSH External Tools → **DSH Toolbox**
