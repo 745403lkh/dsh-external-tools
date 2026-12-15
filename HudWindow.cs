@@ -42,11 +42,16 @@ namespace WpfShell
         private readonly TextBlock conversationText;
         private readonly ScrollViewer scroll;
         private readonly TextBox inputBox;
+        private readonly ComboBox sessionBox;
+        private readonly Button notifyButton;
         private readonly List<Entry> entries = new List<Entry>();
         private System.Windows.Forms.NotifyIcon tray;
         private ApprovalPopup approvalPopup;
         private string currentSessionId;
         private bool clickThrough;
+        private bool notifyEnabled = true;
+        private bool manualSession;
+        private bool suppressSessionChange;
         private double opacity = 0.88;
         private double fontSize = 12;
         private IntPtr hwnd;
@@ -68,6 +73,27 @@ namespace WpfShell
             public double Opacity { get; set; }
             public double FontSize { get; set; }
             public bool ClickThrough { get; set; }
+            public bool? Notify { get; set; }
+        }
+
+        private sealed class HudSessionItem
+        {
+            public string Id;
+            public string Title;
+            public string LogPath;
+            public DateTime Modified;
+
+            public string Display
+            {
+                get
+                {
+                    string title = string.IsNullOrWhiteSpace(Title) ? "未命名会话" : Title;
+                    if (title.Length > 26) title = title.Substring(0, 26) + "…";
+                    return title + "  ·  " + Modified.ToString("MM-dd HH:mm");
+                }
+            }
+
+            public override string ToString() { return Display; }
         }
 
         private static string SettingsFile
@@ -92,6 +118,7 @@ namespace WpfShell
             TryRestoreSettings();
 
             Grid grid = new Grid();
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -122,6 +149,8 @@ namespace WpfShell
             header.Children.Add(heading);
 
             StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal };
+            notifyButton = SmallButton("通知：开", delegate { ToggleNotify(); });
+            buttons.Children.Add(notifyButton);
             Button through = SmallButton("穿透", delegate { SetClickThrough(!clickThrough); });
             Button close = SmallButton("隐藏", delegate { Hide(); });
             buttons.Children.Add(through);
@@ -129,6 +158,25 @@ namespace WpfShell
             Grid.SetColumn(buttons, 1);
             header.Children.Add(buttons);
             grid.Children.Add(header);
+
+            sessionBox = new ComboBox
+            {
+                Margin = new Thickness(0, 0, 0, 6),
+                Height = 26,
+                FontSize = 11,
+                Foreground = new SolidColorBrush(Color.FromRgb(229, 231, 235)),
+                Background = new SolidColorBrush(Color.FromArgb(36, 255, 255, 255)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(70, 255, 255, 255)),
+                BorderThickness = new Thickness(1)
+            };
+            Style sessionItemStyle = new Style(typeof(ComboBoxItem));
+            sessionItemStyle.Setters.Add(new Setter(Control.ForegroundProperty, new SolidColorBrush(Color.FromRgb(17, 24, 39))));
+            sessionItemStyle.Setters.Add(new Setter(Control.BackgroundProperty, Brushes.White));
+            sessionItemStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(6, 3, 6, 3)));
+            sessionBox.ItemContainerStyle = sessionItemStyle;
+            sessionBox.SelectionChanged += SessionChanged;
+            Grid.SetRow(sessionBox, 1);
+            grid.Children.Add(sessionBox);
 
             scroll = new ScrollViewer
             {
@@ -145,7 +193,7 @@ namespace WpfShell
                 Text = "等待 DSH 输出…"
             };
             scroll.Content = conversationText;
-            Grid.SetRow(scroll, 1);
+            Grid.SetRow(scroll, 2);
             grid.Children.Add(scroll);
 
             inputBox = new TextBox
@@ -161,7 +209,7 @@ namespace WpfShell
                 AcceptsReturn = false
             };
             inputBox.KeyDown += InputKeyDown;
-            Grid.SetRow(inputBox, 2);
+            Grid.SetRow(inputBox, 3);
             grid.Children.Add(inputBox);
 
             TextBlock hint = new TextBlock
@@ -171,7 +219,7 @@ namespace WpfShell
                 FontSize = 10,
                 Margin = new Thickness(0, 4, 0, 0)
             };
-            Grid.SetRow(hint, 3);
+            Grid.SetRow(hint, 4);
             grid.Children.Add(hint);
 
             Border shell = new Border
@@ -186,7 +234,8 @@ namespace WpfShell
             Content = shell;
             ApplyOpacity();
 
-            try { currentSessionId = LatestSessionId(); } catch { }
+            LoadSessions();
+            UpdateNotifyButton();
 
             bridge.EventReceived += OnBridgeEventThread;
             bridge.ConnectionChanged += delegate { Dispatcher.BeginInvoke(new Action(UpdateStatus)); };
@@ -360,6 +409,12 @@ namespace WpfShell
                 if (ev.Type == "assistant-delta")
                 {
                     if (string.IsNullOrEmpty(currentSessionId)) currentSessionId = ev.SessionId;
+                    if (!manualSession && !string.IsNullOrEmpty(ev.SessionId) && ev.SessionId != currentSessionId)
+                    {
+                        currentSessionId = ev.SessionId;
+                        SelectSessionSilently(ev.SessionId);
+                        entries.Clear();
+                    }
                     if (ev.SessionId != currentSessionId) return;
                     Entry last = entries.Count > 0 ? entries[entries.Count - 1] : null;
                     if (last == null || last.Role != "AI" || last.Done)
@@ -374,12 +429,15 @@ namespace WpfShell
                 else if (ev.Type == "turn-end")
                 {
                     if (ev.SessionId == currentSessionId && entries.Count > 0) entries[entries.Count - 1].Done = true;
-                    try { tray.ShowBalloonTip(4000, "DSH 工具箱", "任务完成", System.Windows.Forms.ToolTipIcon.Info); } catch { }
+                    if (notifyEnabled)
+                    {
+                        try { tray.ShowBalloonTip(4000, "DSH 工具箱", "任务完成", System.Windows.Forms.ToolTipIcon.Info); } catch { }
+                    }
                     statusText.Text = "任务完成 · " + bridge.StatusNote;
                 }
                 else if (ev.Type == "approval")
                 {
-                    ShowApprovalPopup(ev);
+                    if (notifyEnabled) ShowApprovalPopup(ev);
                 }
                 else if (ev.Type == "approval-ended")
                 {
@@ -449,6 +507,108 @@ namespace WpfShell
             statusText.Foreground = bridge.Connected
                 ? new SolidColorBrush(Color.FromRgb(134, 239, 172))
                 : new SolidColorBrush(Color.FromRgb(252, 165, 165));
+            if (bridge.Connected)
+            {
+                try { var sync = bridge.SetNotificationsAsync(notifyEnabled); } catch { }
+            }
+        }
+
+        private void LoadSessions()
+        {
+            try
+            {
+                SessionCatalog catalog = new SessionCatalog(DshExternalTools.DshEnvironment.HomeDir);
+                List<HudSessionItem> items = new List<HudSessionItem>();
+                foreach (SessionWorkspaceInfo workspace in catalog.ListWorkspaces())
+                {
+                    foreach (SessionConversationInfo session in catalog.ListSessions(workspace.Id, true))
+                    {
+                        items.Add(new HudSessionItem
+                        {
+                            Id = session.Id,
+                            Title = session.Title,
+                            LogPath = session.LogPath,
+                            Modified = session.Modified
+                        });
+                    }
+                }
+                items.Sort(delegate (HudSessionItem a, HudSessionItem b) { return b.Modified.CompareTo(a.Modified); });
+                if (items.Count > 20) items = items.GetRange(0, 20);
+                suppressSessionChange = true;
+                sessionBox.ItemsSource = items;
+                sessionBox.DisplayMemberPath = "Display";
+                if (currentSessionId == null && items.Count > 0) currentSessionId = items[0].Id;
+                for (int i = 0; i < items.Count; i++)
+                {
+                    if (items[i].Id == currentSessionId) { sessionBox.SelectedIndex = i; break; }
+                }
+                suppressSessionChange = false;
+                HudSessionItem selected = sessionBox.SelectedItem as HudSessionItem;
+                if (selected != null) ShowSession(selected.LogPath);
+            }
+            catch { }
+        }
+
+        private void SelectSessionSilently(string sessionId)
+        {
+            System.Collections.IEnumerable list = sessionBox.ItemsSource as System.Collections.IEnumerable;
+            if (list == null) return;
+            int index = 0;
+            foreach (object item in list)
+            {
+                HudSessionItem hud = item as HudSessionItem;
+                if (hud != null && hud.Id == sessionId)
+                {
+                    suppressSessionChange = true;
+                    sessionBox.SelectedIndex = index;
+                    suppressSessionChange = false;
+                    return;
+                }
+                index++;
+            }
+        }
+
+        private void SessionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (suppressSessionChange) return;
+            HudSessionItem item = sessionBox.SelectedItem as HudSessionItem;
+            if (item == null) return;
+            manualSession = true;
+            currentSessionId = item.Id;
+            ShowSession(item.LogPath);
+        }
+
+        private void ShowSession(string logPath)
+        {
+            entries.Clear();
+            if (!string.IsNullOrEmpty(logPath))
+            {
+                foreach (SessionMessage message in SessionRepairService.ReadRecentMessages(logPath, 8))
+                {
+                    entries.Add(new Entry
+                    {
+                        Role = message.Role == "AI" ? "AI" : "你",
+                        Text = message.Text ?? "",
+                        Done = true
+                    });
+                }
+            }
+            TrimEntries();
+            Render();
+        }
+
+        private void UpdateNotifyButton()
+        {
+            if (notifyButton != null) notifyButton.Content = notifyEnabled ? "通知：开" : "通知：关";
+        }
+
+        private async void ToggleNotify()
+        {
+            notifyEnabled = !notifyEnabled;
+            UpdateNotifyButton();
+            SaveSettings();
+            string error = await bridge.SetNotificationsAsync(notifyEnabled);
+            if (error != null) statusText.Text = "通知开关未送达桥接插件：" + error;
         }
 
         private static void FocusDsh()
@@ -489,6 +649,7 @@ namespace WpfShell
                 if (settings.Opacity >= 0.3 && settings.Opacity <= 1) opacity = settings.Opacity;
                 if (settings.FontSize >= 10 && settings.FontSize <= 20) fontSize = settings.FontSize;
                 clickThrough = settings.ClickThrough;
+                if (settings.Notify.HasValue) notifyEnabled = settings.Notify.Value;
             }
             catch { }
         }
@@ -506,7 +667,8 @@ namespace WpfShell
                     Height = Height,
                     Opacity = opacity,
                     FontSize = fontSize,
-                    ClickThrough = clickThrough
+                    ClickThrough = clickThrough,
+                    Notify = notifyEnabled
                 };
                 File.WriteAllText(SettingsFile, JsonSerializer.Serialize(settings), Encoding.UTF8);
             }

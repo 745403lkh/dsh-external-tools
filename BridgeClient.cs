@@ -31,7 +31,7 @@ namespace WpfShell
     /// </summary>
     public class BridgeClient : IDisposable
     {
-        public const string ExpectedVersion = "1.3.0-beta2";
+        public const string ExpectedVersion = "1.3.0-beta3";
 
         private readonly HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
         private readonly CancellationTokenSource cts = new CancellationTokenSource();
@@ -261,6 +261,73 @@ namespace WpfShell
         {
             try { cts.Cancel(); } catch { }
             try { http.Dispose(); } catch { }
+        }
+
+        /// <summary>Toolbox "notifications" switch: the bridge stops claiming approvals when off.</summary>
+        public async Task<string> SetNotificationsAsync(bool enabled)
+        {
+            if (baseUrl == null) return "桥接插件未连接";
+            try
+            {
+                string body = JsonSerializer.Serialize(new Dictionary<string, object> { { "notifications", enabled } });
+                using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, baseUrl + "/config"))
+                {
+                    request.Headers.Add("x-toolbox-token", token);
+                    request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+                    using (HttpResponseMessage response = await http.SendAsync(request))
+                    {
+                        string json = await response.Content.ReadAsStringAsync();
+                        using (JsonDocument doc = JsonDocument.Parse(json))
+                        {
+                            if (doc.RootElement.TryGetProperty("ok", out JsonElement ok) && ok.GetBoolean()) return null;
+                            return "HTTP " + ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture);
+                        }
+                    }
+                }
+            }
+            catch (Exception error)
+            {
+                return error.Message;
+            }
+        }
+    }
+
+    public enum BridgeState
+    {
+        NotInstalled,
+        Stopped,
+        Running
+    }
+
+    /// <summary>Read-only probe for the status capsule; /health does not mark a client as present.</summary>
+    public static class BridgeProbe
+    {
+        private static readonly HttpClient http = new HttpClient { Timeout = TimeSpan.FromMilliseconds(1500) };
+
+        public static async Task<BridgeState> CheckAsync(string profile)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(profile) || !BridgeInstaller.IsInstalled(profile)) return BridgeState.NotInstalled;
+                if (!File.Exists(BridgeClient.BridgeFile)) return BridgeState.Stopped;
+                using (JsonDocument doc = JsonDocument.Parse(File.ReadAllText(BridgeClient.BridgeFile, Encoding.UTF8)))
+                {
+                    JsonElement root = doc.RootElement;
+                    int port = root.GetProperty("port").GetInt32();
+                    string token = root.GetProperty("token").GetString();
+                    using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get,
+                               "http://127.0.0.1:" + port.ToString(CultureInfo.InvariantCulture) + "/health"))
+                    {
+                        if (!string.IsNullOrEmpty(token)) request.Headers.Add("x-toolbox-token", token);
+                        using (HttpResponseMessage response = await http.SendAsync(request))
+                            return response.IsSuccessStatusCode ? BridgeState.Running : BridgeState.Stopped;
+                    }
+                }
+            }
+            catch
+            {
+                return BridgeState.Stopped;
+            }
         }
     }
 }

@@ -25,7 +25,7 @@ import { join } from 'node:path';
 
 export const name = 'dsh-toolbox-bridge';
 export const inject = ['sessionController'];
-export const VERSION = '1.3.0-beta2';
+export const VERSION = '1.3.0-beta3';
 
 const MAX_EVENTS = 400;
 const DEFAULT_LEASE_MS = 12000;
@@ -79,6 +79,9 @@ export function apply(ctx, config = {}) {
   let nextId = 1;
   let lastClientSeen = 0;
   let disposed = false;
+  // Toolbox-side "notifications" toggle. When off the bridge does not claim
+  // approval/request at all, so the desktop prompt answers as before.
+  let notifyEnabled = true;
 
   function push(event) {
     const item = { id: nextId++, t: Date.now(), ...event };
@@ -114,6 +117,7 @@ export function apply(ctx, config = {}) {
       // No toolbox listening lately: the desktop prompt answers as before.
       if (Date.now() - lastClientSeen > CLIENT_FRESH_MS) return await next();
       if (config.notifyApprovals === false) return await next();
+      if (!notifyEnabled) return await next();
 
       const id = randomUUID();
       const sessionId = sessionIdOf(request?.agent) ?? null;
@@ -165,7 +169,7 @@ export function apply(ctx, config = {}) {
     try {
       const url = new URL(req.url || '/', 'http://127.0.0.1');
       if (url.pathname === '/health') {
-        return sendJson(res, 200, { ok: true, name, version: VERSION, pid: process.pid });
+        return sendJson(res, 200, { ok: true, name, version: VERSION, pid: process.pid, notifications: notifyEnabled });
       }
       if (req.headers['x-toolbox-token'] !== token) {
         return sendJson(res, 401, { ok: false, error: 'unauthorized' });
@@ -176,6 +180,13 @@ export function apply(ctx, config = {}) {
         const since = Number(url.searchParams.get('since') || 0) || 0;
         const list = events.filter((event) => event.id > since);
         return sendJson(res, 200, { ok: true, version: VERSION, lastId: nextId - 1, events: list });
+      }
+
+      if (url.pathname === '/config' && req.method === 'POST') {
+        const body = await readJson(req);
+        if (typeof body.notifications === 'boolean') notifyEnabled = body.notifications;
+        push({ type: 'config', notifications: notifyEnabled });
+        return sendJson(res, 200, { ok: true, notifications: notifyEnabled });
       }
 
       if (url.pathname === '/send' && req.method === 'POST') {

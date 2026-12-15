@@ -66,6 +66,14 @@ const started = Date.now();
 const delegated = await listeners['approval/request'][0]({ ...approvalRequest, toolName: 'second' }, async () => { nextCalled++; return 'rejected'; });
 check('lease delegates to next()', delegated === 'rejected' && nextCalled === 1 && Date.now() - started >= 1400);
 
+// Notifications off: /config flips the bridge to delegate approvals untouched.
+let cfg = await fetch(base + '/config', { method: 'POST', headers: { ...h, 'content-type': 'application/json' }, body: JSON.stringify({ notifications: false }) }).then(j);
+check('config notifications off', cfg.ok === true && cfg.notifications === false);
+const beforeOff = nextCalled;
+const delegatedOff = await listeners['approval/request'][0]({ ...approvalRequest, toolName: 'third' }, async () => { nextCalled++; return 'rejected'; });
+check('notify off delegates immediately', delegatedOff === 'rejected' && nextCalled === beforeOff + 1);
+await fetch(base + '/config', { method: 'POST', headers: { ...h, 'content-type': 'application/json' }, body: JSON.stringify({ notifications: true }) });
+
 // Abort: cancelled, no next().
 const ac2 = new AbortController();
 const aborted = listeners['approval/request'][0]({ ...approvalRequest, signal: ac2.signal }, async () => 'rejected');

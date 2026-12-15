@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
 using DshExternalTools;
 
 namespace WpfShell
@@ -27,6 +29,7 @@ namespace WpfShell
                     if (arg.StartsWith("--page=", StringComparison.OrdinalIgnoreCase)) start = arg.Substring(7);
                 if (string.IsNullOrEmpty(start) || start == "home") { SetActive("home"); RefreshHome(); }
                 else OpenModule(start);
+                StartBridgePill();
             };
             SizeChanged += delegate { FitContent(); };
         }
@@ -190,18 +193,50 @@ namespace WpfShell
             }
         }
 
-        private void Bridge_Click(object sender, RoutedEventArgs e)
+        private DispatcherTimer bridgeTimer;
+
+        private void StartBridgePill()
         {
-            string profile = (controller.Store == null || string.IsNullOrEmpty(controller.Store.ProfileDir))
-                ? BridgeInstaller.DefaultProfile : controller.Store.ProfileDir;
-            bool installed = BridgeInstaller.IsInstalled(profile);
-            string question = installed
-                ? "要卸载桥接插件吗？\n\n" + profile
-                : "要把桥接插件安装到当前 profile 吗？\n\n" + profile + "\n\n会修改 package.json（自动备份），重启 DSH 后生效。";
-            if (MessageBox.Show(question, "DSH 工具箱 · 桥接插件", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-            string message;
-            bool ok = installed ? BridgeInstaller.Uninstall(profile, out message) : BridgeInstaller.Install(profile, out message);
-            MessageBox.Show(message, ok ? "完成" : "失败", MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Error);
+            if (bridgeTimer != null) return;
+            bridgeTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            bridgeTimer.Tick += async delegate { await RefreshBridgePill(); };
+            bridgeTimer.Start();
+            _ = RefreshBridgePill();
+        }
+
+        private async Task RefreshBridgePill()
+        {
+            try
+            {
+                string profile = (controller.Store == null || string.IsNullOrEmpty(controller.Store.ProfileDir))
+                    ? BridgeInstaller.DefaultProfile : controller.Store.ProfileDir;
+                BridgeState state = await BridgeProbe.CheckAsync(profile);
+                if (state == BridgeState.Running)
+                {
+                    BridgeDot.Fill = new SolidColorBrush(Color.FromRgb(34, 197, 94));
+                    BridgePill.Background = new SolidColorBrush(Color.FromRgb(230, 244, 234));
+                    BridgePill.BorderBrush = new SolidColorBrush(Color.FromRgb(191, 227, 203));
+                    BridgePillText.Foreground = new SolidColorBrush(Color.FromRgb(22, 101, 52));
+                    BridgePillText.Text = "桥接插件：运行中";
+                }
+                else if (state == BridgeState.Stopped)
+                {
+                    BridgeDot.Fill = new SolidColorBrush(Color.FromRgb(239, 68, 68));
+                    BridgePill.Background = new SolidColorBrush(Color.FromRgb(254, 226, 226));
+                    BridgePill.BorderBrush = new SolidColorBrush(Color.FromRgb(254, 202, 202));
+                    BridgePillText.Foreground = new SolidColorBrush(Color.FromRgb(153, 27, 27));
+                    BridgePillText.Text = "桥接插件：未运行";
+                }
+                else
+                {
+                    BridgeDot.Fill = new SolidColorBrush(Color.FromRgb(156, 163, 175));
+                    BridgePill.Background = new SolidColorBrush(Color.FromRgb(243, 244, 246));
+                    BridgePill.BorderBrush = new SolidColorBrush(Color.FromRgb(209, 213, 219));
+                    BridgePillText.Foreground = new SolidColorBrush(Color.FromRgb(55, 65, 81));
+                    BridgePillText.Text = "桥接插件：未安装";
+                }
+            }
+            catch { }
         }
 
         private void UpdateLanguageButton()

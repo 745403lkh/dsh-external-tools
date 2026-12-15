@@ -270,6 +270,13 @@ namespace WpfShell
     /// Repairs only the turn/step ordering of developer messages. It does not
     /// rewrite user, assistant or tool content, and it never deletes events.
     /// </summary>
+    /// <summary>One user/assistant text message read back from a session log.</summary>
+    public class SessionMessage
+    {
+        public string Role;
+        public string Text;
+    }
+
     public static class SessionRepairService
     {
         private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions
@@ -431,6 +438,60 @@ namespace WpfShell
             if (value == null) return "";
             try { return value.GetValue<string>(); }
             catch { return ""; }
+        }
+
+        /// <summary>Last user/assistant text messages of a session log (used by the HUD after switching).</summary>
+        public static List<SessionMessage> ReadRecentMessages(string logPath, int max = 8)
+        {
+            List<SessionMessage> list = new List<SessionMessage>();
+            try
+            {
+                SessionLogData log = Load(logPath);
+                foreach (JsonObject evt in log.Events)
+                {
+                    string type = GetType(evt);
+                    JsonObject data = evt["data"] as JsonObject;
+                    if (data == null) continue;
+                    if (type == "user/message")
+                    {
+                        string text = BlockText(data["content"] as JsonArray);
+                        // DSH logs system reminders and clock lines as user messages; the HUD skips them.
+                        if (text.StartsWith("<system-reminder>", StringComparison.Ordinal) ||
+                            text.StartsWith("Time sampled while preparing", StringComparison.Ordinal)) continue;
+                        if (text.Length > 0) list.Add(new SessionMessage { Role = "你", Text = text });
+                    }
+                    else if (type == "assistant/message")
+                    {
+                        JsonObject message = data["message"] as JsonObject;
+                        if (message == null) continue;
+                        string text = BlockText(message["content"] as JsonArray);
+                        if (text.Length > 0) list.Add(new SessionMessage { Role = "AI", Text = text });
+                    }
+                }
+            }
+            catch
+            {
+                return new List<SessionMessage>();
+            }
+            if (max > 0 && list.Count > max) list = list.GetRange(list.Count - max, max);
+            return list;
+        }
+
+        private static string BlockText(JsonArray blocks)
+        {
+            if (blocks == null) return "";
+            StringBuilder builder = new StringBuilder();
+            foreach (JsonNode node in blocks)
+            {
+                JsonObject block = node as JsonObject;
+                if (block == null) continue;
+                if (ReadString(block, "type") != "text") continue;
+                string text = ReadString(block, "text");
+                if (string.IsNullOrEmpty(text)) continue;
+                if (builder.Length > 0) builder.Append('\n');
+                builder.Append(text);
+            }
+            return builder.ToString().Trim();
         }
 
         public static SessionRepairResult Repair(string logPath, bool createBackup = true)

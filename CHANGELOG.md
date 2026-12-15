@@ -1,5 +1,51 @@
 # 更新日志 / Changelog
 
+## [1.3.0-beta3] - 2026-12-15
+
+悬浮窗可用性更新：会话切换、通知开关、主窗口状态胶囊、左侧滚动；桥接插件卡片补 logo 和双语说明。
+
+### 中文
+
+**新增**
+- HUD 顶部会话下拉：列出最近 20 个会话（标题 + 修改时间）；切换后从日志回填最近 8 条 user/assistant 文字消息，Enter 发送到所选会话；不手动选择时仍跟随流式事件自动切换
+- HUD 头部「通知：开 / 关」开关（写 `hud.json`）：关闭后桥接插件不再接管 `approval/request`，DSH 桌面弹窗照常；任务完成气泡也不弹；桥接插件新增 `POST /config`
+- 主窗口右上角桥接状态胶囊：**运行中（绿）/ 未运行（红）/ 未安装（灰）**，每 2 秒用 `/health` 只读探测（不把工具箱登记为在线客户端），安装状态看 profile 的 bundles
+- 桥接插件卡片：`package.json` 加 `"icon": "./icon.png"` 与中英双语 description，插件列表显示 logo
+- `SessionRepairService.ReadRecentMessages`：从会话日志读最近的 user/assistant 文本（跳过 system-reminder / 时间戳消息）
+
+**改进**
+- 主窗口左侧导航放进 `ScrollViewer`，窗口矮时底部信息不再被裁掉
+
+**移除**
+- 左侧「桥接插件：安装/卸载」按钮：卸载改到 DSH 插件详情页的「卸载」，状态由右上角胶囊展示
+
+**说明**
+- 工具箱与桥接插件版本一致：`1.3.0-beta3`；这是本地测试版
+- 授权提示仍是置顶确认条 + 托盘气泡，不是 Windows 系统通知按钮
+- 悬浮窗文案暂为中文
+
+### English
+
+Usability update for the HUD: session switching, a notifications toggle, a bridge status capsule, and a scrollable sidebar; the bridge plugin card gets a logo and bilingual description.
+
+**Added**
+- Session dropdown at the top of the HUD: the 20 most recent conversations (title + time). Switching reads the last 8 user/assistant text messages from the log; Enter sends to the selected session. Without a manual choice the HUD still follows streaming events
+- "通知：开/关" toggle in the HUD header (saved in `hud.json`): when off the bridge stops claiming `approval/request` (new `POST /config`) so the DSH desktop prompt answers, and completion balloons are suppressed
+- Bridge status capsule at the top-right of the main window: running (green) / not running (red) / not installed (grey), probed every 2 s via `/health` (read-only, does not register the toolbox as an online client); install state comes from the profile bundles
+- Bridge plugin card: `"icon": "./icon.png"` and a bilingual description
+- `SessionRepairService.ReadRecentMessages` reads recent user/assistant text (skips system-reminder and clock lines)
+
+**Changed**
+- The left navigation sits inside a `ScrollViewer`, so bottom entries are no longer clipped on short windows
+
+**Removed**
+- The "桥接插件：安装/卸载" sidebar button (uninstall from the DSH plugin detail page; status is shown by the capsule)
+
+**Notes**
+- Toolbox and bridge plugin version stay aligned: `1.3.0-beta3`; local test build
+- Approval prompts remain a topmost confirmation card plus a tray balloon, not native Windows toast buttons
+- HUD labels are Chinese-only for now
+
 ## [1.3.0-beta2] - 2026-12-14
 
 修 beta1 安装桥接插件把 profile 的 `package.json` 写成 **UTF-8 BOM**，导致 DSH 重启时 `JSON.parse` 失败（`SyntaxError: Unexpected token '﻿'`）、插件也进不了列表的问题。
