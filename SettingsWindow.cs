@@ -19,10 +19,10 @@ namespace WpfShell
         public SettingsWindow()
         {
             Title = "DSH 工具箱 · 设置";
-            Width = 460;
-            Height = 380;
+            Width = 520;
+            Height = 640;
             MinWidth = 420;
-            MinHeight = 360;
+            MinHeight = 400;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             ShowInTaskbar = false;
             Background = new SolidColorBrush(Color.FromRgb(245, 246, 248));
@@ -106,7 +106,7 @@ namespace WpfShell
 
             throughBox = new CheckBox
             {
-                Content = "悬浮窗点击穿透（只看不挡鼠标；热键 Ctrl+Alt+H 可恢复）",
+                Content = "悬浮窗点击穿透（只看不挡鼠标；用「显示/隐藏」快捷键恢复）",
                 IsChecked = prefs.ClickThrough,
                 FontSize = 12,
                 Margin = new Thickness(0, 0, 0, 8)
@@ -124,8 +124,77 @@ namespace WpfShell
                 Margin = new Thickness(0, 0, 0, 16)
             });
 
-            Content = root;
+            root.Children.Add(Label("悬浮窗快捷键"));
+            root.Children.Add(new TextBlock
+            {
+                Text = "全局生效；改完立即应用。若与其它程序冲突会注册失败。",
+                FontSize = 11,
+                Foreground = new SolidColorBrush(Color.FromRgb(107, 114, 128)),
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 8)
+            });
+            foreach (HotkeyInfo info in HudHotkeys.All)
+            {
+                HotkeySpec spec = HudHotkeys.Resolve(prefs, info);
+                Grid row = new Grid { Margin = new Thickness(0, 0, 0, 5) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(140) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(92) });
+                row.Children.Add(new TextBlock
+                {
+                    Text = info.Label,
+                    FontSize = 11,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = new SolidColorBrush(Color.FromRgb(31, 41, 55))
+                });
+                ComboBox modBox = new ComboBox
+                {
+                    Height = 26,
+                    FontSize = 11,
+                    Margin = new Thickness(4, 0, 4, 0),
+                    VerticalContentAlignment = VerticalAlignment.Center
+                };
+                foreach (var option in HudHotkeys.ModifierOptions) modBox.Items.Add(option.text);
+                int modIndex = 0;
+                for (int i = 0; i < HudHotkeys.ModifierOptions.Length; i++)
+                    if (HudHotkeys.ModifierOptions[i].mods == spec.Mods) { modIndex = i; break; }
+                modBox.SelectedIndex = modIndex;
+                ComboBox keyBox = new ComboBox
+                {
+                    Height = 26,
+                    FontSize = 11,
+                    VerticalContentAlignment = VerticalAlignment.Center
+                };
+                foreach (int code in HudHotkeys.KeyCodes) keyBox.Items.Add(HudHotkeys.KeyName(code));
+                int keyIndex = Array.IndexOf(HudHotkeys.KeyCodes, spec.Key);
+                keyBox.SelectedIndex = keyIndex >= 0 ? keyIndex : 0;
+                Grid.SetColumn(modBox, 1);
+                row.Children.Add(modBox);
+                Grid.SetColumn(keyBox, 2);
+                row.Children.Add(keyBox);
+                modBox.SelectionChanged += delegate { SaveHotkey(info, modBox, keyBox); };
+                keyBox.SelectionChanged += delegate { SaveHotkey(info, modBox, keyBox); };
+                root.Children.Add(row);
+            }
+
+            Content = new ScrollViewer
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Content = root
+            };
             loading = false;
+        }
+
+        private void SaveHotkey(HotkeyInfo info, ComboBox modBox, ComboBox keyBox)
+        {
+            if (loading) return;
+            int modIndex = modBox.SelectedIndex;
+            int keyIndex = keyBox.SelectedIndex;
+            if (modIndex < 0 || keyIndex < 0 || keyIndex >= HudHotkeys.KeyCodes.Length) return;
+            HudPrefs prefs = HudPrefs.Load();
+            HudHotkeys.Set(prefs, info.Id, HudHotkeys.ModifierOptions[modIndex].mods, HudHotkeys.KeyCodes[keyIndex]);
+            prefs.Save();
         }
 
         private static TextBlock Label(string text)

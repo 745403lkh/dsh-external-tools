@@ -1,5 +1,38 @@
 # 更新日志 / Changelog
 
+## [1.3.0-beta9] - 2026-12-15
+
+悬浮窗加「全屏」按钮；快捷键可在设置里调整，并新增多个悬浮窗快捷键。
+
+### 中文
+
+**新增**
+- 悬浮窗头部新增 **「全屏」** 按钮（全屏后变「还原」），全屏也能点到按钮退出；全屏时禁用拖边缩放
+- 「设置」新增「悬浮窗快捷键」：8 个快捷键各有修饰键 + 按键下拉，改动立即生效并写入 `hud.json` 的 `Hotkeys`
+  - 显示 / 隐藏 `Ctrl+Alt+H`（默认）
+  - 全屏 / 还原 `Ctrl+Alt+F`
+  - 切换点击穿透 `Ctrl+Alt+T`
+  - 切换会话 `Ctrl+Alt+S`
+  - 字号放大 `Ctrl+Alt+=`，字号缩小 `Ctrl+Alt+-`
+  - 更不透明 `Ctrl+Alt+]`，更透明 `Ctrl+Alt+[`
+- 修改快捷键后自动重新注册；全屏时保存的是还原尺寸，不会把全屏大小写进 `hud.json`
+
+**说明**
+- 工具箱与桥接插件版本一致：`1.3.0-beta9`；桥接插件接口无变化
+
+### English
+
+HUD gets a Fullscreen button; hotkeys are configurable in settings and several new HUD shortcuts were added.
+
+**Added**
+- **全屏** button in the HUD header (becomes 还原 when fullscreen); resizing by edges is disabled while maximized
+- Settings → "悬浮窗快捷键": 8 shortcuts, each with modifier and key dropdowns, applied immediately and saved as `Hotkeys` in `hud.json`
+  - toggle `Ctrl+Alt+H` (default), fullscreen `Ctrl+Alt+F`, click-through `Ctrl+Alt+T`, switch session `Ctrl+Alt+S`, font + / - `Ctrl+Alt+=` / `Ctrl+Alt+-`, opacity `Ctrl+Alt+]` / `Ctrl+Alt+[`
+- Hotkeys re-register on change; while maximized the restored (windowed) bounds are saved
+
+**Notes**
+- `1.3.0-beta9`, no bridge interface change
+
 ## [1.3.0-beta8] - 2026-12-15
 
 设置里新增「悬浮窗内容详细度」：简洁 / 标准 / 详细。

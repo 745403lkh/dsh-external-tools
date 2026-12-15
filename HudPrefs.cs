@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Text.Json;
@@ -18,6 +19,7 @@ namespace WpfShell
         public bool Notify { get; set; } = true;
         // 0 = concise (chat only), 1 = standard (+ thinking, tool names), 2 = detailed (+ arguments, results)
         public int Detail { get; set; } = 2;
+        public Dictionary<string, HotkeySpec> Hotkeys { get; set; } = new Dictionary<string, HotkeySpec>();
 
         public static string FilePath
         {

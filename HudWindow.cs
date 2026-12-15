@@ -31,10 +31,7 @@ namespace WpfShell
 
         private const int GWL_EXSTYLE = -20;
         private const int WS_EX_TRANSPARENT = 0x20;
-        private const int HotkeyId = 0x4A31;
-        private const uint MOD_ALT = 0x1;
-        private const uint MOD_CONTROL = 0x2;
-        private const uint VK_H = 0x48;
+        private const int HotkeyBase = 0x4A31;
 
         private readonly BridgeClient bridge = new BridgeClient();
         private readonly SolidColorBrush shellBrush = new SolidColorBrush(Color.FromArgb(224, 17, 24, 39));
@@ -57,6 +54,7 @@ namespace WpfShell
         private double fontSize = 12;
         private IntPtr hwnd;
         private bool hotkeyRegistered;
+        private Button fullscreenButton;
         private Edge resizeEdge;
         private Point resizeStart;
         private double resizeStartWidth, resizeStartHeight, resizeStartLeft, resizeStartTop;
@@ -143,6 +141,8 @@ namespace WpfShell
             Button switchSession = SmallButton("切换会话", delegate { OpenSessionPicker(); });
             buttons.Children.Add(switchSession);
             Button through = SmallButton("穿透", delegate { SetClickThrough(!clickThrough); });
+            fullscreenButton = SmallButton("全屏", delegate { ToggleFullscreen(); });
+            buttons.Children.Add(fullscreenButton);
             Button close = SmallButton("关闭", delegate { Close(); });
             buttons.Children.Add(through);
             buttons.Children.Add(close);
@@ -197,7 +197,7 @@ namespace WpfShell
 
             TextBlock hint = new TextBlock
             {
-                Text = "Enter 发送到 DSH 当前会话 · Ctrl+Alt+H 显示/隐藏 · 托盘可切换穿透",
+                Text = "Enter 发送到当前会话 · 快捷键可在工具箱「设置」里调整 · 托盘可切换穿透",
                 Foreground = new SolidColorBrush(Color.FromRgb(148, 163, 184)),
                 FontSize = 10,
                 Margin = new Thickness(0, 4, 0, 0)
@@ -231,6 +231,7 @@ namespace WpfShell
             PreviewMouseLeftButtonDown += WindowPreviewMouseDown;
             PreviewMouseMove += WindowPreviewMouseMove;
             PreviewMouseLeftButtonUp += WindowPreviewMouseUp;
+            StateChanged += delegate { UpdateFullscreenButton(); };
         }
 
         private static HudWindow instance;
@@ -314,7 +315,7 @@ namespace WpfShell
             tray.Text = "DSH 工具箱 · 悬浮窗";
             tray.Visible = true;
             System.Windows.Forms.ContextMenuStrip menu = new System.Windows.Forms.ContextMenuStrip();
-            menu.Items.Add("显示 / 隐藏悬浮窗 (Ctrl+Alt+H)", null, delegate { ToggleShow(); });
+            menu.Items.Add("显示 / 隐藏悬浮窗 " + HudHotkeys.DescribeCurrent(HudPrefs.Load(), "toggle"), null, delegate { ToggleShow(); });
             menu.Items.Add("切换点击穿透", null, delegate { ToggleClickThrough(); });
             menu.Items.Add("退出悬浮窗", null, delegate { tray.Visible = false; Close(); });
             tray.ContextMenuStrip = menu;
@@ -327,27 +328,92 @@ namespace WpfShell
             hwnd = new WindowInteropHelper(this).Handle;
             HwndSource source = HwndSource.FromHwnd(hwnd);
             if (source != null) source.AddHook(WndProc);
-            hotkeyRegistered = RegisterHotKey(hwnd, HotkeyId, MOD_CONTROL | MOD_ALT, VK_H);
+            RegisterHotkeys();
             if (clickThrough) ApplyClickThrough();
+        }
+
+        /// <summary>Registers all HUD hotkeys from hud.json (falls back to defaults).</summary>
+        private void RegisterHotkeys()
+        {
+            if (hwnd == IntPtr.Zero) return;
+            try
+            {
+                HudPrefs prefs = HudPrefs.Load();
+                hotkeyRegistered = false;
+                for (int i = 0; i < HudHotkeys.All.Length; i++)
+                {
+                    UnregisterHotKey(hwnd, HotkeyBase + i);
+                    HotkeySpec spec = HudHotkeys.Resolve(prefs, HudHotkeys.All[i]);
+                    bool ok = RegisterHotKey(hwnd, HotkeyBase + i, (uint)spec.Mods, (uint)spec.Key);
+                    if (ok && i == 0) hotkeyRegistered = true;
+                }
+            }
+            catch { }
         }
 
         private IntPtr WndProc(IntPtr hwndValue, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
-            if (msg == 0x0312 && wParam.ToInt32() == HotkeyId)
+            if (msg == 0x0312)
             {
-                if (clickThrough)
+                int index = wParam.ToInt32() - HotkeyBase;
+                if (index >= 0 && index < HudHotkeys.All.Length)
                 {
-                    SetClickThrough(false);
-                    Show();
-                    Activate();
+                    handled = true;
+                    try { HandleHotkey(HudHotkeys.All[index].Id); } catch { }
                 }
-                else
-                {
-                    ToggleShow();
-                }
-                handled = true;
             }
             return IntPtr.Zero;
+        }
+
+        private void HandleHotkey(string id)
+        {
+            switch (id)
+            {
+                case "toggle":
+                    if (clickThrough)
+                    {
+                        SetClickThrough(false);
+                        Show();
+                        Activate();
+                    }
+                    else
+                    {
+                        ToggleShow();
+                    }
+                    break;
+                case "fullscreen": ToggleFullscreen(); break;
+                case "through": ToggleClickThrough(); break;
+                case "session": if (IsVisible) OpenSessionPicker(); break;
+                case "fontUp": AdjustFont(1); break;
+                case "fontDown": AdjustFont(-1); break;
+                case "opacityUp": AdjustOpacity(0.05); break;
+                case "opacityDown": AdjustOpacity(-0.05); break;
+            }
+        }
+
+        private void AdjustFont(int delta)
+        {
+            fontSize = Math.Max(10, Math.Min(20, fontSize + delta));
+            ApplyOpacity();
+            SaveSettings();
+        }
+
+        private void AdjustOpacity(double delta)
+        {
+            opacity = Math.Max(0.3, Math.Min(1.0, Math.Round((opacity + delta) * 100) / 100));
+            ApplyOpacity();
+            SaveSettings();
+        }
+
+        private void ToggleFullscreen()
+        {
+            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+            UpdateFullscreenButton();
+        }
+
+        private void UpdateFullscreenButton()
+        {
+            if (fullscreenButton != null) fullscreenButton.Content = WindowState == WindowState.Maximized ? "还原" : "全屏";
         }
 
         private void ToggleShow()
@@ -358,7 +424,7 @@ namespace WpfShell
         private void ToggleClickThrough()
         {
             SetClickThrough(!clickThrough);
-            try { tray.ShowBalloonTip(1500, "DSH 工具箱", clickThrough ? "点击穿透：开（Ctrl+Alt+H 恢复）" : "点击穿透：关", System.Windows.Forms.ToolTipIcon.None); } catch { }
+            try { tray.ShowBalloonTip(1500, "DSH 工具箱", clickThrough ? "点击穿透：开（用显示/隐藏快捷键恢复）" : "点击穿透：关", System.Windows.Forms.ToolTipIcon.None); } catch { }
             if (IsVisible == false && clickThrough) Show();
         }
 
@@ -667,6 +733,7 @@ namespace WpfShell
                 if (clickThrough != prefs.ClickThrough) SetClickThrough(prefs.ClickThrough);
                 ApplyOpacity();
                 Render();
+                RegisterHotkeys();
                 if (notifyChanged && bridge.Connected)
                 {
                     try { var sync = bridge.SetNotificationsAsync(notifyEnabled); } catch { }
@@ -722,10 +789,12 @@ namespace WpfShell
             try
             {
                 HudPrefs prefs = HudPrefs.Load();
-                prefs.Left = Left;
-                prefs.Top = Top;
-                prefs.Width = Width;
-                prefs.Height = Height;
+                // While maximized Width/Height are the screen size: keep the restored (windowed) bounds.
+                Rect bounds = WindowState == WindowState.Maximized ? RestoreBounds : new Rect(Left, Top, Width, Height);
+                prefs.Left = bounds.Left;
+                prefs.Top = bounds.Top;
+                prefs.Width = bounds.Width;
+                prefs.Height = bounds.Height;
                 prefs.Opacity = opacity;
                 prefs.FontSize = fontSize;
                 prefs.ClickThrough = clickThrough;
@@ -794,6 +863,7 @@ namespace WpfShell
         private void WindowPreviewMouseDown(object sender, MouseButtonEventArgs e)
         {
             if (clickThrough) return;
+            if (WindowState == WindowState.Maximized) return;
             Point p = e.GetPosition(this);
             Edge edge = HitEdge(p);
             if (edge == Edge.None) return;
@@ -809,6 +879,11 @@ namespace WpfShell
 
         private void WindowPreviewMouseMove(object sender, MouseEventArgs e)
         {
+            if (WindowState == WindowState.Maximized)
+            {
+                if (Cursor != null) Cursor = null;
+                return;
+            }
             if (resizeEdge == Edge.None)
             {
                 Cursor wanted = CursorFor(HitEdge(e.GetPosition(this)));
@@ -848,7 +923,12 @@ namespace WpfShell
         {
             HudPrefs.Saved -= OnPrefsSaved;
             SaveSettings();
-            try { if (hotkeyRegistered && hwnd != IntPtr.Zero) UnregisterHotKey(hwnd, HotkeyId); } catch { }
+            try
+            {
+                if (hwnd != IntPtr.Zero)
+                    for (int i = 0; i < HudHotkeys.All.Length; i++) UnregisterHotKey(hwnd, HotkeyBase + i);
+            }
+            catch { }
             try { if (tray != null) { tray.Visible = false; tray.Dispose(); } } catch { }
             try { if (approvalPopup != null) approvalPopup.Close(); } catch { }
             try { bridge.Dispose(); } catch { }
