@@ -1,13 +1,13 @@
 # dsh-external-tools：DSH 外部工具 / DSH External Tools
 
-**当前版本：1.3.0 beta6（DSH 工具箱 + 悬浮窗 HUD）**
-1.3.0 beta6 更名 **DSH 工具箱 / DSH Toolbox**，新增半透明置顶的悬浮窗 HUD 和桥接插件：实时显示当前会话的 assistant 文本流、一行输入直接发到 DSH、等待授权与任务完成时提示；1.2.0 的会话日志修复、从备份恢复、全量备份与 DSH 0.3.0 适配全部保留。
+**当前版本：1.3.0 beta7（DSH 工具箱 + 悬浮窗 HUD）**
+1.3.0 beta7 更名 **DSH 工具箱 / DSH Toolbox**，新增半透明置顶的悬浮窗 HUD 和桥接插件：实时显示当前会话的 assistant 文本流、一行输入直接发到 DSH、等待授权与任务完成时提示；1.2.0 的会话日志修复、从备份恢复、全量备份与 DSH 0.3.0 适配全部保留。
 
 DSH 的**独立急救/调试台**。单个便携 EXE，不加载 DSH、Node 或 Electron；DSH 崩溃、卡死、插件导致启动失败时，用它诊断配置和日志、进入安全模式、恢复备份、结束卡死进程、修依赖。
 
 **独立运行，不依赖 DSH 插件。** 双击即可运行，可独立分发。
 
-[下载最新版](https://github.com/745403lkh/dsh-external-tools/releases/latest) · [更新日志](CHANGELOG.md) · [1.3.0 beta6 发布说明](docs/RELEASE-1.3.0-beta6.md) · [English](#english) · [MIT](LICENSE)
+[下载最新版](https://github.com/745403lkh/dsh-external-tools/releases/latest) · [更新日志](CHANGELOG.md) · [1.3.0 beta7 发布说明](docs/RELEASE-1.3.0-beta7.md) · [English](#english) · [MIT](LICENSE)
 
 ## 悬浮窗 HUD（1.3.0）
 
@@ -19,7 +19,7 @@ DSH 操作电脑时，主窗口挡着目标软件、缩到最小心显示的文�
 - 任务完成时弹托盘气泡，点击回到 DSH
 - 全局热键 `Ctrl+Alt+H` 显示/隐藏；托盘菜单切换点击穿透
 
-使用前需安装桥接插件（与工具箱版本号一致，同为 `1.3.0-beta6`）：
+使用前需安装桥接插件（与工具箱版本号一致，同为 `1.3.0-beta7`）：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\bridge\install.ps1

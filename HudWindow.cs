@@ -232,6 +232,24 @@ namespace WpfShell
             PreviewMouseLeftButtonUp += WindowPreviewMouseUp;
         }
 
+        private static HudWindow instance;
+
+        /// <summary>Single HUD: repeated clicks reuse the same window instead of opening duplicates.</summary>
+        public static HudWindow ShowOrActivate()
+        {
+            if (instance != null && instance.IsLoaded)
+            {
+                if (!instance.IsVisible) instance.Show();
+                if (instance.WindowState == WindowState.Minimized) instance.WindowState = WindowState.Normal;
+                instance.Activate();
+                return instance;
+            }
+            instance = new HudWindow();
+            instance.Closed += delegate { instance = null; };
+            instance.Show();
+            return instance;
+        }
+
         private static Button SmallButton(string text, Action click)
         {
             Button button = new Button

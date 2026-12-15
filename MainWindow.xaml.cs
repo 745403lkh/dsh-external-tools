@@ -177,20 +177,9 @@ namespace WpfShell
             OpenModule("about");
         }
 
-        private HudWindow hudWindow;
-
         private void Hud_Click(object sender, RoutedEventArgs e)
         {
-            if (hudWindow == null || !hudWindow.IsLoaded)
-            {
-                hudWindow = new HudWindow();
-                hudWindow.Closed += delegate { hudWindow = null; };
-                hudWindow.Show();
-            }
-            else
-            {
-                hudWindow.Activate();
-            }
+            HudWindow.ShowOrActivate();
         }
 
         private DispatcherTimer bridgeTimer;

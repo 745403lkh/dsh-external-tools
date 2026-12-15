@@ -15,15 +15,14 @@ namespace WpfShell
         private readonly TextBlock opacityValue;
         private readonly Slider fontSlider;
         private readonly TextBlock fontValue;
-        private HudWindow hudWindow;
 
         public SettingsWindow()
         {
             Title = "DSH 工具箱 · 设置";
             Width = 460;
-            Height = 360;
+            Height = 300;
             MinWidth = 420;
-            MinHeight = 340;
+            MinHeight = 280;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             ShowInTaskbar = false;
             Background = new SolidColorBrush(Color.FromRgb(245, 246, 248));
@@ -103,24 +102,6 @@ namespace WpfShell
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 16)
             });
-
-            StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            Button open = new Button { Content = "打开悬浮窗", Width = 96, Height = 30, Margin = new Thickness(0, 0, 8, 0) };
-            Button close = new Button { Content = "关闭", Width = 80, Height = 30, IsDefault = true };
-            open.Click += delegate
-            {
-                if (hudWindow == null || !hudWindow.IsLoaded)
-                {
-                    hudWindow = new HudWindow();
-                    hudWindow.Closed += delegate { hudWindow = null; };
-                }
-                hudWindow.Show();
-                hudWindow.Activate();
-            };
-            close.Click += delegate { Close(); };
-            buttons.Children.Add(open);
-            buttons.Children.Add(close);
-            root.Children.Add(buttons);
 
             Content = root;
             loading = false;

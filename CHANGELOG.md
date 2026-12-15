@@ -1,5 +1,32 @@
 # 更新日志 / Changelog
 
+## [1.3.0-beta7] - 2026-12-15
+
+设置窗口去掉多余按钮；悬浮窗改为单实例，多次点击不会再打开多个。
+
+### 中文
+
+**改动**
+- 「设置」窗口去掉底部的「打开悬浮窗」「关闭」按钮（设置窗口用窗口标题栏关闭；打开悬浮窗用主窗口左侧的「悬浮窗 HUD」）
+- 悬浮窗改为单实例：`HudWindow.ShowOrActivate()` 统一管理，主窗口「悬浮窗 HUD」、`--hud` 和任何入口都复用同一个窗口，已打开时只激活
+- 关闭悬浮窗后再点「悬浮窗 HUD」会重新创建一个
+
+**说明**
+- 工具箱与桥接插件版本号一致：`1.3.0-beta7`；桥接插件接口无变化
+- 设置窗口高度改为 300
+
+### English
+
+Removed the redundant buttons from the settings window; the HUD is now single-instance.
+
+**Changed**
+- Settings window: the bottom "打开悬浮窗" and "关闭" buttons are gone (close the settings window with its title bar; open the HUD from the main window's "悬浮窗 HUD")
+- HUD single instance: `HudWindow.ShowOrActivate()` is used by the main window's button, `--hud`, and any other entry; an open HUD is only activated
+- After closing the HUD, "悬浮窗 HUD" creates a fresh one
+
+**Notes**
+- Toolbox and bridge plugin both `1.3.0-beta7`; no bridge interface change
+
 ## [1.3.0-beta6] - 2026-12-15
 
 悬浮窗用于看 DSH 操作电脑的详情：新增思考过程与操作过程（工具调用 + 结果）；窗口可拖边缘放大缩小。
