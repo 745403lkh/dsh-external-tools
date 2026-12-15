@@ -16,6 +16,8 @@ namespace WpfShell
         public double FontSize { get; set; } = 12;
         public bool ClickThrough { get; set; }
         public bool Notify { get; set; } = true;
+        // 0 = concise (chat only), 1 = standard (+ thinking, tool names), 2 = detailed (+ arguments, results)
+        public int Detail { get; set; } = 2;
 
         public static string FilePath
         {

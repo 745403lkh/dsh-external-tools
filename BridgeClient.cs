@@ -34,7 +34,7 @@ namespace WpfShell
     /// </summary>
     public class BridgeClient : IDisposable
     {
-        public const string ExpectedVersion = "1.3.0-beta7";
+        public const string ExpectedVersion = "1.3.0-beta8";
 
         private readonly HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
         private readonly CancellationTokenSource cts = new CancellationTokenSource();

@@ -1,5 +1,35 @@
 # 更新日志 / Changelog
 
+## [1.3.0-beta8] - 2026-12-15
+
+设置里新增「悬浮窗内容详细度」：简洁 / 标准 / 详细。
+
+### 中文
+
+**新增**
+- 工具箱「设置」新增「悬浮窗内容详细度」下拉（`hud.json` 的 `Detail` 字段，默认 详细）：
+  - **简洁** — 只看对话（你 / AI）
+  - **标准** — 加思考与工具名（不含参数、结果）
+  - **详细** — 加工具参数与结果
+- 修改后已打开的悬浮窗立即重绘
+
+**说明**
+- 工具箱与桥接插件版本一致：`1.3.0-beta8`；桥接插件接口无变化
+
+### English
+
+New "HUD content detail" setting: concise / standard / detailed.
+
+**Added**
+- Settings: "悬浮窗内容详细度" dropdown (`Detail` in `hud.json`, default detailed):
+  - **简洁** — chat only (you / AI)
+  - **标准** — plus thinking and tool names (no arguments/results)
+  - **详细** — plus tool arguments and results
+- An open HUD redraws immediately
+
+**Notes**
+- `1.3.0-beta8` for toolbox and bridge plugin; no bridge interface change
+
 ## [1.3.0-beta7] - 2026-12-15
 
 设置窗口去掉多余按钮；悬浮窗改为单实例，多次点击不会再打开多个。

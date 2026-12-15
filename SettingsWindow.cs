@@ -20,9 +20,9 @@ namespace WpfShell
         {
             Title = "DSH 工具箱 · 设置";
             Width = 460;
-            Height = 300;
+            Height = 380;
             MinWidth = 420;
-            MinHeight = 280;
+            MinHeight = 360;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             ShowInTaskbar = false;
             Background = new SolidColorBrush(Color.FromRgb(245, 246, 248));
@@ -56,6 +56,27 @@ namespace WpfShell
             notifyBox.Checked += delegate { SaveFlag(); };
             notifyBox.Unchecked += delegate { SaveFlag(); };
             root.Children.Add(notifyBox);
+
+            root.Children.Add(Label("悬浮窗内容详细度"));
+            ComboBox detailBox = new ComboBox
+            {
+                Height = 30,
+                FontSize = 12,
+                Margin = new Thickness(0, 0, 0, 14),
+                VerticalContentAlignment = VerticalAlignment.Center
+            };
+            detailBox.Items.Add("简洁 — 只看对话（你 / AI）");
+            detailBox.Items.Add("标准 — 加思考与工具名");
+            detailBox.Items.Add("详细 — 加工具参数与结果");
+            detailBox.SelectedIndex = Math.Max(0, Math.Min(2, prefs.Detail));
+            detailBox.SelectionChanged += delegate
+            {
+                if (loading) return;
+                HudPrefs p = HudPrefs.Load();
+                p.Detail = detailBox.SelectedIndex;
+                p.Save();
+            };
+            root.Children.Add(detailBox);
 
             root.Children.Add(Label("悬浮窗透明度"));
             Grid opacityRow = new Grid { Margin = new Thickness(0, 0, 0, 14) };

@@ -23,6 +23,7 @@ Old packages removed from the workspace are listed below with their hashes, so a
 | 1.3.0-beta5 | `dsh-toolbox-1.3.0-beta5.exe` | 147,385,960 | `E32F1887E3919E425B3E28ABAD04A85B824BE47C4C90EB820AC57D81F40F2A08` | 保留在 `releases/1.3.0-beta5/`（在测，设置界面/可调大小与透明度/复用会话选择器） |
 | 1.3.0-beta6 | `dsh-toolbox-1.3.0-beta6.exe` | 147,390,056 | `AD2A8557D5157F98476CDE8AC48545950FAD79E815B53D3AB4E8E5D83C0E3AB0` | 保留在 `releases/1.3.0-beta6/`（在测，思考过程/操作过程/窗口缩放） |
 | 1.3.0-beta7 | `dsh-toolbox-1.3.0-beta7.exe` | 147,390,056 | `08B5E5BEADB4E3E88474420F78DB42DBD7F54EA7419DF193ACBC08D15A3B9EA7` | 保留在 `releases/1.3.0-beta7/`（在测，设置窗口精简/悬浮窗单实例） |
+| 1.3.0-beta8 | `dsh-toolbox-1.3.0-beta8.exe` | 147,390,056 | `39D2D2F4FFFD0B2EBC10500BD747555F9763DB758AA32F0C96B9C00C18C898AD` | 保留在 `releases/1.3.0-beta8/`（在测，悬浮窗内容详细度） |
 
 约定 / Rules：
 

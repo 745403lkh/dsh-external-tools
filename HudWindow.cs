@@ -50,6 +50,7 @@ namespace WpfShell
         private string currentSessionId;
         private bool clickThrough;
         private bool notifyEnabled = true;
+        private int detail = 2;
         private bool manualSession;
         private bool suppressSessionChange;
         private double opacity = 0.88;
@@ -528,6 +529,8 @@ namespace WpfShell
             for (int i = start; i < entries.Count; i++)
             {
                 Entry entry = entries[i];
+                if (detail <= 0 && (entry.Kind == "think" || entry.Kind == "tool" || entry.Kind == "result")) continue;
+                if (detail <= 1 && entry.Kind == "result") continue;
                 string text = entry.Text ?? "";
                 if (entry.Kind == "tool" && text.Length > 260) text = text.Substring(0, 260) + "…";
                 else if (entry.Kind == "result" && text.Length > 900) text = text.Substring(0, 900) + "…";
@@ -538,7 +541,10 @@ namespace WpfShell
                 {
                     case "user": builder.Append("你： "); break;
                     case "think": builder.Append("💭 思考： "); break;
-                    case "tool": builder.Append("🔧 操作 " + (string.IsNullOrEmpty(entry.Name) ? "" : entry.Name + "： ")); break;
+                    case "tool":
+                        builder.Append("🔧 操作 " + (string.IsNullOrEmpty(entry.Name) ? "" : entry.Name));
+                        if (detail >= 2) builder.Append("： ");
+                        break;
                     case "result": builder.Append("↳ 结果： "); break;
                     default: builder.Append("AI： "); break;
                 }
@@ -655,10 +661,12 @@ namespace WpfShell
                 HudPrefs prefs = HudPrefs.Load();
                 if (prefs.Opacity >= 0.3 && prefs.Opacity <= 1) opacity = prefs.Opacity;
                 if (prefs.FontSize >= 10 && prefs.FontSize <= 20) fontSize = prefs.FontSize;
+                detail = Math.Max(0, Math.Min(2, prefs.Detail));
                 bool notifyChanged = notifyEnabled != prefs.Notify;
                 notifyEnabled = prefs.Notify;
                 if (clickThrough != prefs.ClickThrough) SetClickThrough(prefs.ClickThrough);
                 ApplyOpacity();
+                Render();
                 if (notifyChanged && bridge.Connected)
                 {
                     try { var sync = bridge.SetNotificationsAsync(notifyEnabled); } catch { }
@@ -704,6 +712,7 @@ namespace WpfShell
                 if (prefs.FontSize >= 10 && prefs.FontSize <= 20) fontSize = prefs.FontSize;
                 clickThrough = prefs.ClickThrough;
                 notifyEnabled = prefs.Notify;
+                detail = Math.Max(0, Math.Min(2, prefs.Detail));
             }
             catch { }
         }
@@ -721,6 +730,7 @@ namespace WpfShell
                 prefs.FontSize = fontSize;
                 prefs.ClickThrough = clickThrough;
                 prefs.Notify = notifyEnabled;
+                prefs.Detail = detail;
                 prefs.Save();
             }
             catch { }
