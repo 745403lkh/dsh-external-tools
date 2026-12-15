@@ -1,5 +1,44 @@
 # 更新日志 / Changelog
 
+## [1.3.0-beta5] - 2026-12-15
+
+悬浮窗与设置整理：通知开关搬到工具箱的设置界面；HUD 头部「隐藏」改「关闭」；悬浮窗可拖动调大小；会话切换复用修复工具的会话选择器；透明度可调。
+
+### 中文
+
+**新增**
+- 工具箱左侧新增「设置」窗口：通知开关、悬浮窗透明度（30%–100%）、字号（10–20 px）、点击穿透，改动立即生效并写入 `hud.json`；可从这里打开悬浮窗
+- 悬浮窗可拖动边缘调整大小（带右下角拖拽角），大小和位置自动记住
+- HUD 透明度可调（设置里滑杆，30%–100%）
+
+**改动**
+- 通知开关从 HUD 头部移除，只放在工具箱的「设置」里（HUD 不再有「通知：开/关」按钮）
+- HUD 头部「隐藏」按钮改为「关闭」
+- HUD 会话切换不再用下拉框，改为头部「切换会话」按钮，弹出**复用 `WorkspaceSessionPicker`**（与修复工具同一个控件）的选择窗口：工作区、搜索、会话列表都在；当前会话标题显示在 HUD 顶部一行
+- `HudPrefs` 抽成共享类（`HudPrefs.cs`），HUD 与设置窗口共用 `hud.json`，保存时通知已打开的 HUD 立即应用
+
+**说明**
+- 工具箱与桥接插件版本一致：`1.3.0-beta5`
+- 只改电脑端 UI，桥接插件仅版本号同步（无接口变化）
+
+### English
+
+Notification toggle moved into a toolbox settings window; HUD "隐藏" is now "关闭"; the HUD is resizable; conversation switching reuses the repair window's session picker; opacity is adjustable.
+
+**Added**
+- New "设置" window from the toolbox sidebar: notification toggle, HUD opacity (30–100%), font size (10–20 px), click-through; changes apply immediately and save to `hud.json`; can open the HUD from here
+- HUD is resizable by dragging its edges (size grip bottom-right); size and position are remembered
+- Opacity adjustable from the settings slider (30–100%)
+
+**Changed**
+- The notification toggle is no longer in the HUD header — only in the toolbox's "设置" window (the "通知：开/关" button is gone)
+- The HUD "隐藏" button is now "关闭"
+- HUD conversation switching is no longer a dropdown: the header's "切换会话" button opens a dialog that **reuses `WorkspaceSessionPicker`** (same control as the repair window): workspace, search and session list included; the current session title shows on a HUD line
+- `HudPrefs` is now a shared class (`HudPrefs.cs`); HUD and settings window share `hud.json` and an open HUD applies changes immediately
+
+**Notes**
+- Toolbox and bridge plugin both `1.3.0-beta5`; bridge has no interface change, version sync only
+
 ## [1.3.0-beta4] - 2026-12-15
 
 修 beta3 悬浮窗的会话下拉（顶部那一行）显示成一条白底浅字的空条：WPF 默认 ComboBox 的框体是浅色的，浅色文字看不见。

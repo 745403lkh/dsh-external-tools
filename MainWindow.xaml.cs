@@ -195,6 +195,22 @@ namespace WpfShell
 
         private DispatcherTimer bridgeTimer;
 
+        private SettingsWindow settingsWindow;
+
+        private void Settings_Click(object sender, RoutedEventArgs e)
+        {
+            if (settingsWindow == null || !settingsWindow.IsLoaded)
+            {
+                settingsWindow = new SettingsWindow();
+                settingsWindow.Closed += delegate { settingsWindow = null; };
+                settingsWindow.Show();
+            }
+            else
+            {
+                settingsWindow.Activate();
+            }
+        }
+
         private void StartBridgePill()
         {
             if (bridgeTimer != null) return;

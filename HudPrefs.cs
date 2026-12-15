@@ -1,0 +1,53 @@
+using System;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+
+namespace WpfShell
+{
+    /// <summary>Shared HUD preferences: written by the settings window and by the HUD itself.</summary>
+    public class HudPrefs
+    {
+        public double? Left { get; set; }
+        public double? Top { get; set; }
+        public double Width { get; set; } = 520;
+        public double Height { get; set; } = 250;
+        public double Opacity { get; set; } = 0.88;
+        public double FontSize { get; set; } = 12;
+        public bool ClickThrough { get; set; }
+        public bool Notify { get; set; } = true;
+
+        public static string FilePath
+        {
+            get { return Path.Combine(BridgeClient.StateDirectory, "hud.json"); }
+        }
+
+        public static HudPrefs Load()
+        {
+            try
+            {
+                if (File.Exists(FilePath))
+                {
+                    HudPrefs prefs = JsonSerializer.Deserialize<HudPrefs>(File.ReadAllText(FilePath, Encoding.UTF8));
+                    if (prefs != null) return prefs;
+                }
+            }
+            catch { }
+            return new HudPrefs();
+        }
+
+        public void Save()
+        {
+            try
+            {
+                Directory.CreateDirectory(BridgeClient.StateDirectory);
+                File.WriteAllText(FilePath, JsonSerializer.Serialize(this), new UTF8Encoding(false));
+                Saved?.Invoke();
+            }
+            catch { }
+        }
+
+        /// <summary>Raised after a save so an open HUD applies opacity/font/notify/click-through at once.</summary>
+        public static event Action Saved;
+    }
+}
