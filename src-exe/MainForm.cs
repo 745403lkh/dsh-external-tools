@@ -47,7 +47,7 @@ namespace DshExternalTools
 
         public MainForm()
         {
-            Text = (L.IsEnglish ? "DSH External Tools" : "DSH 外部工具") + " " + Program.DisplayVersion;
+            Text = (L.IsEnglish ? "DSH Toolbox" : "DSH 工具箱") + " " + Program.DisplayVersion;
             AutoScaleMode = AutoScaleMode.None;
             ClientSize = new Size(1060, 720);
             MinimumSize = new Size(920, 620);
@@ -120,7 +120,7 @@ namespace DshExternalTools
             footerDsh = null;
             currentModule = null;
             noProfileNotified = true;
-            Text = (L.IsEnglish ? "DSH External Tools" : "DSH 外部工具") + " " + Program.DisplayVersion;
+            Text = (L.IsEnglish ? "DSH Toolbox" : "DSH 工具箱") + " " + Program.DisplayVersion;
             CreateModules();
             BuildUi();
             if (forceCheck != null) forceCheck.Checked = force;
@@ -220,7 +220,7 @@ namespace DshExternalTools
             }
             catch { }
 
-            Ui.Label(header, "外部工具", 76, 2, 420, 36, 18F, FontStyle.Bold, Ui.Ink, false);
+            Ui.Label(header, "工具箱", 76, 2, 420, 36, 18F, FontStyle.Bold, Ui.Ink, false);
             Ui.Label(header, "DSH 急救与调试台 · 便携 EXE · 不加载 DSH", 78, 44, 600, 22, 9F, FontStyle.Regular, Ui.Muted, false);
 
             Panel right = new Panel();

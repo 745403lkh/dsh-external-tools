@@ -97,7 +97,7 @@ namespace DshExternalTools.Modules
         private static string Format(MainForm host, List<DiagItem> items)
         {
             StringBuilder builder = new StringBuilder();
-            builder.AppendLine("DSH 外部工具 " + Program.DisplayVersion);
+            builder.AppendLine("DSH 工具箱 " + Program.DisplayVersion);
             builder.AppendLine(L.T("时间: ") + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
             builder.AppendLine("profile: " + (host.Store == null ? "" : host.Store.ProfileDir));
             builder.AppendLine("manifest: " + (host.Store == null ? "" : host.Store.ManifestPath));

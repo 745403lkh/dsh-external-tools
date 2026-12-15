@@ -11,7 +11,7 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyTitle("DSH 外部工具")]
+[assembly: System.Reflection.AssemblyTitle("DSH 工具箱")]
 [assembly: System.Reflection.AssemblyDescription("DSH rescue and debug console")]
 [assembly: System.Reflection.AssemblyProduct("dsh-external-tools")]
 [assembly: System.Reflection.AssemblyVersion("1.3.0.0")]
@@ -130,8 +130,8 @@ namespace DshExternalTools
                 try
                 {
                     MessageBox.Show(
-                        "外部工具启动失败：\r\n\r\n" + error,
-                        "DSH 外部工具",
+                        "工具箱启动失败：\r\n\r\n" + error,
+                        "DSH 工具箱",
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Error);
                 }

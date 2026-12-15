@@ -5,7 +5,7 @@
 ### 中文
 
 **更名**
-- DSH 外部工具 → **DSH 工具箱 / DSH Toolbox**（标题、关于页、窗口图标等同步）
+- 原 DSH 外部工具 更名为 **DSH 工具箱 / DSH Toolbox**（标题、关于页、窗口图标等同步）
 
 **新增：悬浮窗 HUD**
 - 半透明置顶小窗：实时显示当前会话的 assistant 文本流、💭 思考过程、🔧 操作（工具名 + 参数）和 ↳ 结果
@@ -44,7 +44,7 @@
 ### English
 
 **Renamed**
-- DSH External Tools → **DSH Toolbox**
+- Formerly DSH External Tools, renamed to **DSH Toolbox**
 
 **New: floating HUD**
 - Translucent always-on-top window showing the current session's assistant stream, 💭 reasoning, 🔧 tool calls (name + arguments) and ↳ results

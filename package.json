@@ -34,11 +34,11 @@
             },
     "repository":  {
                        "type":  "git",
-                       "url":  "git+https://github.com/745403lkh/dsh-external-tools.git"
+                       "url":  "git+https://github.com/745403lkh/dsh-toolbox.git"
                    },
-    "homepage":  "https://github.com/745403lkh/dsh-external-tools#readme",
+    "homepage":  "https://github.com/745403lkh/dsh-toolbox#readme",
     "bugs":  {
-                 "url":  "https://github.com/745403lkh/dsh-external-tools/issues"
+                 "url":  "https://github.com/745403lkh/dsh-toolbox/issues"
              },
     "keywords":  [
                      "deepseek",

@@ -172,7 +172,7 @@
                             <TextBlock Text="{DynamicResource AboutLinks}" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,8" />
                             <TextBlock FontSize="11" Margin="0,3">
                                 <Run Text="{DynamicResource ProjectLabel}" />
-                                <Hyperlink NavigateUri="https://github.com/745403lkh/dsh-external-tools" RequestNavigate="Link_RequestNavigate">https://github.com/745403lkh/dsh-external-tools</Hyperlink>
+                                <Hyperlink NavigateUri="https://github.com/745403lkh/dsh-toolbox" RequestNavigate="Link_RequestNavigate">https://github.com/745403lkh/dsh-toolbox</Hyperlink>
                             </TextBlock>
                             <TextBlock FontSize="11" Margin="0,3">
                                 <Run Text="{DynamicResource AuthorLabel}" />
@@ -180,7 +180,7 @@
                             </TextBlock>
                             <TextBlock FontSize="11" Margin="0,3">
                                 <Run Text="{DynamicResource LicenseLabel}" />
-                                <Hyperlink NavigateUri="https://github.com/745403lkh/dsh-external-tools/blob/main/LICENSE" RequestNavigate="Link_RequestNavigate">MIT License</Hyperlink>
+                                <Hyperlink NavigateUri="https://github.com/745403lkh/dsh-toolbox/blob/main/LICENSE" RequestNavigate="Link_RequestNavigate">MIT License</Hyperlink>
                             </TextBlock>
 
                             <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,16,0,12" />

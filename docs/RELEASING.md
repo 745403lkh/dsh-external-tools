@@ -32,7 +32,7 @@ releases/
    ```
 
 3. 整理 `releases\<version>\`：
-   - 主程序改名为 `DSH外部工具-<version>.exe`（稳定版用 `dsh-external-tools-<version>.exe`）
+   - 主程序改名为 `DSH工具箱-<version>.exe`（稳定版用 `dsh-external-tools-<version>.exe`）
    - 放 `启动-<version>.cmd`、`README.md`、`LICENSE-MIT.txt`、`dotnet-LICENSE.txt`、`dotnet-ThirdPartyNotices.txt`
    - 删除 `publish*/`、`bin/x64`、`obj/`，避免重复占空间
    - 旧版本目录只留需要回滚的那一两个，其余删除

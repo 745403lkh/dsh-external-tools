@@ -1,4 +1,4 @@
-# dsh-external-tools：DSH 外部工具 / DSH External Tools
+# dsh-toolbox：DSH 工具箱 / DSH Toolbox
 
 **当前版本：1.3.0（DSH 工具箱 + 悬浮窗 HUD）**
 1.3.0 更名 **DSH 工具箱 / DSH Toolbox**，新增半透明置顶的悬浮窗 HUD 和桥接插件：实时显示当前会话的 assistant 文本流、一行输入直接发到 DSH、等待授权与任务完成时提示；1.2.0 的会话日志修复、从备份恢复、全量备份与 DSH 0.3.0 适配全部保留。
@@ -7,7 +7,7 @@ DSH 的**独立急救/调试台**。单个便携 EXE，不加载 DSH、Node 或 
 
 **独立运行，不依赖 DSH 插件。** 双击即可运行，可独立分发。
 
-[下载最新版](https://github.com/745403lkh/dsh-external-tools/releases/latest) · [更新日志](CHANGELOG.md) · [1.3.0 发布说明](docs/RELEASE-1.3.0.md) · [English](#english) · [MIT](LICENSE)
+[下载最新版](https://github.com/745403lkh/dsh-toolbox/releases/latest) · [更新日志](CHANGELOG.md) · [1.3.0 发布说明](docs/RELEASE-1.3.0.md) · [English](#english) · [MIT](LICENSE)
 
 ## 悬浮窗 HUD（1.3.0）
 
@@ -37,7 +37,7 @@ powershell -ExecutionPolicy Bypass -File .\bridge\install.ps1
 
 ## 预览
 
-![中文界面](https://raw.githubusercontent.com/745403lkh/dsh-external-tools/main/docs/preview-zh.png)
+![中文界面](https://raw.githubusercontent.com/745403lkh/dsh-toolbox/main/docs/preview-zh.png)
 
 ---
 
@@ -287,7 +287,7 @@ dsh-external-tools/
 
 ## 仓库
 
-- GitHub：https://github.com/745403lkh/dsh-external-tools
+- GitHub：https://github.com/745403lkh/dsh-toolbox
 - 更新日志：[CHANGELOG.md](CHANGELOG.md)
 - 发布说明：[docs/RELEASE-1.1.0.md](docs/RELEASE-1.1.0.md)
 - 发布步骤：[docs/RELEASING.md](docs/RELEASING.md)
@@ -302,9 +302,9 @@ MIT。见 [LICENSE](LICENSE)。
 
 ### Preview
 
-![English UI](https://raw.githubusercontent.com/745403lkh/dsh-external-tools/main/docs/preview-en.png)
+![English UI](https://raw.githubusercontent.com/745403lkh/dsh-toolbox/main/docs/preview-en.png)
 
-### DSH External Tools 1.1.0
+### DSH Toolbox 1.1.0
 
 A standalone rescue and debug console for DeepSeek Harness. The main entry is the **`dsh-external-tools.exe`** in the repository root: double-click it to run; it does not load DSH, Node, or Electron. Use it when DSH crashes, hangs, or a plugin prevents it from starting: diagnose configuration and logs, enter safe mode, restore backups, stop a stuck process, and repair dependencies.
 
@@ -540,7 +540,7 @@ dsh-external-tools/
 
 ### Repository
 
-- GitHub: https://github.com/745403lkh/dsh-external-tools
+- GitHub: https://github.com/745403lkh/dsh-toolbox
 - Changelog: [CHANGELOG.md](CHANGELOG.md)
 - Release notes: [docs/RELEASE-1.1.0.md](docs/RELEASE-1.1.0.md)
 - Releasing: [docs/RELEASING.md](docs/RELEASING.md)

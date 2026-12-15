@@ -1,4 +1,4 @@
-# DSH 外部工具 1.0.0
+# DSH 工具箱 1.0.0
 
 首个正式版。单个 Windows EXE，不需要安装器、服务、后台进程，也不加载 DSH / Node / Electron。DSH 崩溃、卡死或插件导致启动失败时，仍然可以直接使用。
 
@@ -102,7 +102,7 @@ MIT. See [LICENSE](../LICENSE).
 
 ---
 
-# DSH External Tools 1.0.0
+# DSH Toolbox 1.0.0
 
 First stable release. One portable Windows EXE for rescuing a broken DSH install without loading DSH, Node, or Electron.
 

@@ -14,7 +14,7 @@
     <sys:String x:Key="NavRepair">修复工具</sys:String>
     <sys:String x:Key="NavInstall">重装 DSH</sys:String>
     <sys:String x:Key="FooterVersion">WPF · 1.3.0</sys:String>
-    <sys:String x:Key="HeaderTitle">外部工具</sys:String>
+    <sys:String x:Key="HeaderTitle">工具箱</sys:String>
     <sys:String x:Key="HeaderSubtitle">DSH 急救与调试台 · 便携 EXE · 不加载 DSH</sys:String>
     <sys:String x:Key="About">关于</sys:String>
     <sys:String x:Key="Language">语言</sys:String>
@@ -50,10 +50,10 @@
     <sys:String x:Key="StatBackups">4 份</sys:String>
     <sys:String x:Key="StatNormal">正常</sys:String>
     <sys:String x:Key="StatSafeOn">已开启</sys:String>
-    <sys:String x:Key="PluginStatusEnabled">外部工具插件：已启用</sys:String>
-    <sys:String x:Key="PluginStatusDisabled">外部工具插件：未启用</sys:String>
+    <sys:String x:Key="PluginStatusEnabled">工具箱插件：已启用</sys:String>
+    <sys:String x:Key="PluginStatusDisabled">工具箱插件：未启用</sys:String>
     <sys:String x:Key="PluginStatusMissing">未找到 profile</sys:String>
-    <sys:String x:Key="StatusTooltip">只表示“DSH 外部工具”插件是否加入当前 profile 的启动列表；独立 EXE 的功能不受影响。</sys:String>
+    <sys:String x:Key="StatusTooltip">只表示“DSH 工具箱”插件是否加入当前 profile 的启动列表；独立 EXE 的功能不受影响。</sys:String>
     <sys:String x:Key="AboutTitle">关于</sys:String>
     <sys:String x:Key="AboutSubtitle">便携版说明、链接与许可。</sys:String>
     <sys:String x:Key="AboutVersion">1.3.0 · WPF 功能版</sys:String>

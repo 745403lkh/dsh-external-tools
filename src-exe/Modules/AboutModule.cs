@@ -42,15 +42,15 @@ namespace DshExternalTools.Modules
                 }
             }
             catch { }
-            Ui.Label(hero, "DSH 外部工具", 86, 10, 400, 36, 18F, FontStyle.Bold, Ui.Ink, false);
+            Ui.Label(hero, "DSH 工具箱", 86, 10, 400, 36, 18F, FontStyle.Bold, Ui.Ink, false);
             Ui.Label(hero, Program.DisplayVersion + (L.IsEnglish ? " · Portable, single EXE, ready to run" : " · 便携版，单个 EXE，点开即用"), 88, 50, 600, 24, 9F, FontStyle.Regular, Ui.Muted, false);
             Ui.Label(hero, L.IsEnglish ? "No DSH / Node / Electron runtime; standalone, no DSH plugin required." : "不加载 DSH / Node / Electron；独立运行，不依赖 DSH 插件。", 88, 76, 760, 22, 9F, FontStyle.Regular, Ui.SecondaryInk, false);
 
             Panel links = Ui.Card(root, 0, 116, 900, 58);
             links.Padding = new Padding(16, 10, 16, 8);
-            LinkLabel project = MakeLink(links, "项目: https://github.com/745403lkh/dsh-external-tools", 18, 8, "https://github.com/745403lkh/dsh-external-tools");
+            LinkLabel project = MakeLink(links, "项目: https://github.com/745403lkh/dsh-toolbox", 18, 8, "https://github.com/745403lkh/dsh-toolbox");
             LinkLabel author = MakeLink(links, "作者: https://github.com/745403lkh", 18, 30, "https://github.com/745403lkh");
-            LinkLabel license = MakeLink(links, "MIT License", 520, 8, "https://github.com/745403lkh/dsh-external-tools/blob/main/LICENSE");
+            LinkLabel license = MakeLink(links, "MIT License", 520, 8, "https://github.com/745403lkh/dsh-toolbox/blob/main/LICENSE");
             project.Tag = "project";
             author.Tag = "author";
             license.Tag = "license";
@@ -116,9 +116,9 @@ namespace DshExternalTools.Modules
                     "License: MIT. Log analysis is offline rule matching; no data is uploaded.",
                     "",
                     "Links:",
-                    "  Project: https://github.com/745403lkh/dsh-external-tools",
+                    "  Project: https://github.com/745403lkh/dsh-toolbox",
                     "  Author: https://github.com/745403lkh",
-                    "  License: https://github.com/745403lkh/dsh-external-tools/blob/main/LICENSE",
+                    "  License: https://github.com/745403lkh/dsh-toolbox/blob/main/LICENSE",
                     "",
                     "UI: WPF and .NET are provided by Microsoft under the MIT License; this project is not affiliated with or endorsed by Microsoft.",
                     "Self-contained builds include the .NET runtime; keep dotnet-LICENSE.txt and dotnet-ThirdPartyNotices.txt when redistributing."
@@ -142,9 +142,9 @@ namespace DshExternalTools.Modules
                     "许可: MIT。日志分析是离线规则匹配，不会上传任何数据。",
                     "",
                     "链接:",
-                    "  项目: https://github.com/745403lkh/dsh-external-tools",
+                    "  项目: https://github.com/745403lkh/dsh-toolbox",
                     "  作者: https://github.com/745403lkh",
-                    "  许可证: https://github.com/745403lkh/dsh-external-tools/blob/main/LICENSE",
+                    "  许可证: https://github.com/745403lkh/dsh-toolbox/blob/main/LICENSE",
                     "",
                     "界面基于 WPF 与 .NET 构建；WPF 和 .NET 由 Microsoft 以 MIT 许可证提供，本项目与 Microsoft 无隶属或官方背书关系。",
                     "自包含发布包含 .NET 运行时；分发时请保留 dotnet-LICENSE.txt 与 dotnet-ThirdPartyNotices.txt。"

@@ -30,12 +30,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/745403lkh/dsh-external-tools.git",
+    "url": "git+https://github.com/745403lkh/dsh-toolbox.git",
     "directory": "bridge"
   },
-  "homepage": "https://github.com/745403lkh/dsh-external-tools",
+  "homepage": "https://github.com/745403lkh/dsh-toolbox",
   "bugs": {
-    "url": "https://github.com/745403lkh/dsh-external-tools/issues"
+    "url": "https://github.com/745403lkh/dsh-toolbox/issues"
   },
   "dsh": {
     "bundle": {

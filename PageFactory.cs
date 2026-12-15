@@ -36,7 +36,7 @@ namespace WpfShell
                 case "repair": title = T("修复工具", "Repair Tools"); description = T("按需选择修复项；工作区和会话单独选择。", "Choose a repair item; pick its workspace and conversation separately."); return RepairPage(controller, refresh);
                 case "install": title = T("重装 DSH", "Reinstall DSH"); description = T("打开安装包覆盖安装，不自动卸载。", "Open the installer to reinstall without uninstalling."); return ReinstallPage(controller, refresh);
                 case "about": title = T("关于", "About"); description = T("便携版说明、路径与许可。", "Portable notes, paths and licenses."); return AboutPage();
-                default: title = T("外部工具", "External Tools"); description = ""; return new StackPanel();
+                default: title = T("工具箱", "Toolbox"); description = ""; return new StackPanel();
             }
         }
 
@@ -735,7 +735,7 @@ namespace WpfShell
         private static string BuildDiagnosis(MainForm controller)
         {
             StringBuilder builder = new StringBuilder();
-            builder.AppendLine("DSH 外部工具 " + Program.DisplayVersion);
+            builder.AppendLine("DSH 工具箱 " + Program.DisplayVersion);
             builder.AppendLine(T("时间: ", "Time: ") + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
             builder.AppendLine("profile: " + (controller.Store == null ? "" : controller.Store.ProfileDir));
             builder.AppendLine("manifest: " + (controller.Store == null ? "" : controller.Store.ManifestPath));
@@ -993,7 +993,7 @@ namespace WpfShell
         {
             StackPanel page = Page();
             StackPanel hero = new StackPanel();
-            hero.Children.Add(Heading("DSH 外部工具 " + Program.DisplayVersion, 22));
+            hero.Children.Add(Heading("DSH 工具箱 " + Program.DisplayVersion, 22));
             hero.Children.Add(Hint(T("便携版，单个 EXE，点开即用。不加载 DSH / Node / Electron；独立运行，不依赖 DSH 插件。", "Portable, single EXE, ready to run. Does not load DSH / Node / Electron; standalone, no DSH plugin required.")));
             page.Children.Add(Card(hero));
 
@@ -1007,9 +1007,9 @@ namespace WpfShell
 
             StackPanel links = new StackPanel();
             links.Children.Add(Heading(T("链接与许可", "Links and licenses"), 13));
-            links.Children.Add(Link("项目 / Project", "https://github.com/745403lkh/dsh-external-tools"));
+            links.Children.Add(Link("项目 / Project", "https://github.com/745403lkh/dsh-toolbox"));
             links.Children.Add(Link("作者 / Author", "https://github.com/745403lkh"));
-            links.Children.Add(Link("MIT License", "https://github.com/745403lkh/dsh-external-tools/blob/main/LICENSE"));
+            links.Children.Add(Link("MIT License", "https://github.com/745403lkh/dsh-toolbox/blob/main/LICENSE"));
             links.Children.Add(Hint(T("本项目以 MIT 许可证开源。界面基于 WPF 与 .NET 构建；WPF 和 .NET 由 Microsoft 以 MIT 许可证提供，本项目与 Microsoft 无隶属或官方背书关系。自包含发布包含 .NET 运行时，请保留 LICENSE-MIT.txt、dotnet-LICENSE.txt 与 dotnet-ThirdPartyNotices.txt。", "This project is MIT-licensed. The shell is built with WPF and .NET; WPF and .NET are provided by Microsoft under MIT. This project is not affiliated with or endorsed by Microsoft. Self-contained builds include the .NET runtime; keep LICENSE-MIT.txt, dotnet-LICENSE.txt and dotnet-ThirdPartyNotices.txt.")));
             page.Children.Add(Card(links));
             return new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };

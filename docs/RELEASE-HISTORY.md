@@ -8,13 +8,13 @@ Old packages removed from the workspace are listed below with their hashes, so a
 
 | 版本 / Version | 文件 / File | 大小 / Size | SHA-256 | 状态 / Status |
 | --- | --- | --- | --- | --- |
-| 1.0.1 | `DSH外部工具-1.0.1.exe` | 146,865,165 | `83C453C0F68BB683B11A555017FA335D853042C7830A087BA3658C719DE62695` | 已发布（tag `v1.0.1`），本地副本已清理 |
-| 1.1.0-beta1 | `DSH外部工具-1.1.0-beta1.exe` | 146,897,492 | `003D81AAD0BBB31F66A46DF844043E08AF460DAEBDFD3FCAB03F75D046E43959` | 本地测试包，已被 1.1.0 取代 |
-| 1.1.0-beta2 | `DSH外部工具-1.1.0-beta2.exe` | 146,897,492 | `499CB740CF23318FA9A11A1321C31BB4E121AE4A91BE7AAFF7FDC355D806BB6F` | 本地测试包，已被 1.1.0 取代 |
+| 1.0.1 | `DSH工具箱-1.0.1.exe` | 146,865,165 | `83C453C0F68BB683B11A555017FA335D853042C7830A087BA3658C719DE62695` | 已发布（tag `v1.0.1`），本地副本已清理 |
+| 1.1.0-beta1 | `DSH工具箱-1.1.0-beta1.exe` | 146,897,492 | `003D81AAD0BBB31F66A46DF844043E08AF460DAEBDFD3FCAB03F75D046E43959` | 本地测试包，已被 1.1.0 取代 |
+| 1.1.0-beta2 | `DSH工具箱-1.1.0-beta2.exe` | 146,897,492 | `499CB740CF23318FA9A11A1321C31BB4E121AE4A91BE7AAFF7FDC355D806BB6F` | 本地测试包，已被 1.1.0 取代 |
 | 1.1.0 | `dsh-external-tools-1.1.0.exe` | 146,897,492 | `2533BC3D479ECCD600C6131DA1DB60DE5CEA3733B6D21C476D68E97DF556F4A5` | 保留在 `releases/1.1.0/`（回滚用） |
-| 1.2.0-beta3 | `DSH外部工具-1.2.0-beta3.exe` | 147,328,616 | `43A338897462328F77C93847EB7FC8877D2FDCCC780A7ACC0B26D7EC6AE12D6F` | 测试版，会话修复会写坏日志，已清理 |
-| 1.2.0-beta4 | `DSH外部工具-1.2.0-beta4.exe` | 147,340,904 | `9FD1A21FBC3344763DA037A3A830F7F27D9E21A37701F9FCE49398EE61FAFAC4` | 测试版，已由 1.2.0 取代并清理 |
-| 1.2.0-beta5 | `DSH外部工具-1.2.0-beta5.exe` | 147,340,904 | `69F8D260140DC6180D4D96625FA8B915FD73D8D66C455767B54F7CC0741969C3` | 测试版，已由 1.2.0 取代并清理 |
+| 1.2.0-beta3 | `DSH工具箱-1.2.0-beta3.exe` | 147,328,616 | `43A338897462328F77C93847EB7FC8877D2FDCCC780A7ACC0B26D7EC6AE12D6F` | 测试版，会话修复会写坏日志，已清理 |
+| 1.2.0-beta4 | `DSH工具箱-1.2.0-beta4.exe` | 147,340,904 | `9FD1A21FBC3344763DA037A3A830F7F27D9E21A37701F9FCE49398EE61FAFAC4` | 测试版，已由 1.2.0 取代并清理 |
+| 1.2.0-beta5 | `DSH工具箱-1.2.0-beta5.exe` | 147,340,904 | `69F8D260140DC6180D4D96625FA8B915FD73D8D66C455767B54F7CC0741969C3` | 测试版，已由 1.2.0 取代并清理 |
 | 1.2.0 | `dsh-external-tools-1.2.0.exe` | 147,340,892 | `BD6A4C2D3A0023B1D4B0DB60C828FBD5FA956B4AB9A74A0D047330C8500DE901` | 保留在 `releases/1.2.0/`，已发布到 GitHub（`v1.2.0`） |
 | 1.3.0-beta1 | `dsh-toolbox-1.3.0-beta1.exe` | 147,369,576 | `6312AA4214570A7233F958C6036F0A5DE565CE05D4A15E806BCE2D0D30AC173D` | 保留在 `releases/1.3.0-beta1/`（在测，含桥接插件 `bridge/`） |
 | 1.3.0-beta2 | `dsh-toolbox-1.3.0-beta2.exe` | 147,373,672 | `5880A85EFD75F5DA5FE6D4B3D5870172D5B2110318B784F9FA66DFDB977B07BE` | 保留在 `releases/1.3.0-beta2/`（在测，修 BOM 安装问题） |
@@ -27,7 +27,7 @@ Old packages removed from the workspace are listed below with their hashes, so a
 | 1.3.0-beta9 | `dsh-toolbox-1.3.0-beta9.exe` | 147,398,248 | `19911C1D1A73EFA7920CC254E74283A61F1F20CE983FFAB867B97DD5B87C72A4` | 保留在 `releases/1.3.0-beta9/`（在测，全屏按钮/可调快捷键） |
 | 1.3.0-beta10 | `dsh-toolbox-1.3.0-beta10.exe` | 147,402,346 | `600E8E6F69AE8550142280501E96A92A90C7CFB0B1A89F8E5D7670B188C29A85` | 保留在 `releases/1.3.0-beta10/`（在测，字体颜色/背景颜色/文字深浅） |
 | 1.3.0-beta11 | `dsh-toolbox-1.3.0-beta11.exe` | 147,406,442 | `97F0E93F22E3DA6809E5A680FF33D50B4484FCD79C2244ECE199EA92E5A5A03B` | 保留在 `releases/1.3.0-beta11/`（在测，通知修复+美化/固定文字自适应/透明背景/带名字色板） |
-| 1.3.0 | `dsh-toolbox-1.3.0.exe` | 147,410,524 | `AB9C1586B7105F3CF2A7F8D37EDB917D1B634D0F962C909A3DCF87F22D71EAB5` | 保留在 `releases/1.3.0/`（正式版，含 `dsh-toolbox-bridge-1.3.0.tgz`） |
+| 1.3.0 | `dsh-toolbox-1.3.0.exe` | 147,410,524 | `C396D11504E6BD75D8177DB0A2F230041401FBE861499A5D2D636219D138AAD9` | 保留在 `releases/1.3.0/`（正式版，含 `dsh-toolbox-bridge-1.3.0.tgz`） |
 
 约定 / Rules：
 
