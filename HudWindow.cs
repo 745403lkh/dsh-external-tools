@@ -238,7 +238,8 @@ namespace WpfShell
             bridge.ConnectionChanged += delegate { Dispatcher.BeginInvoke(new Action(UpdateStatus)); };
             bridge.Start();
 
-            SetupTray();
+            // The main window owns the single app tray icon; a standalone --hud run keeps its own.
+            if (!(Application.Current != null && Application.Current.MainWindow is MainWindow)) SetupTray();
             SourceInitialized += OnSourceReady;
             Closed += delegate { teardown(); };
             MouseRightButtonUp += delegate { ToggleClickThrough(); };
@@ -249,6 +250,21 @@ namespace WpfShell
         }
 
         private static HudWindow instance;
+
+        public static bool HasHud { get { return instance != null && instance.IsLoaded; } }
+
+        /// <summary>App-tray helper: show/activate the HUD, or toggle its visibility if it is already open.</summary>
+        public static void ToggleHudVisibility()
+        {
+            if (instance == null || !instance.IsLoaded) { ShowOrActivate(); return; }
+            instance.ToggleShow();
+        }
+
+        /// <summary>App-tray helper: toggle click-through on the open HUD (no-op when there is none).</summary>
+        public static void ToggleClickThroughIfAny()
+        {
+            if (instance != null && instance.IsLoaded) instance.ToggleClickThrough();
+        }
 
         /// <summary>Single HUD: repeated clicks reuse the same window instead of opening duplicates.</summary>
         public static HudWindow ShowOrActivate()
@@ -472,9 +488,9 @@ namespace WpfShell
             try
             {
                 if (clickThrough)
-                    ToastWindow.ShowToast("点击穿透：开", "鼠标可以穿过悬浮窗；用「显示 / 隐藏」快捷键可恢复操作。", null);
+                    NativeNotifications.Show("点击穿透：开", "鼠标可以穿过悬浮窗；用「显示 / 隐藏」快捷键可恢复操作。");
                 else
-                    ToastWindow.ShowToast("点击穿透：关", "现在可以操作悬浮窗。", null);
+                    NativeNotifications.Show("点击穿透：关", "现在可以操作悬浮窗。");
             }
             catch { }
             if (IsVisible == false && clickThrough) Show();
@@ -591,7 +607,7 @@ namespace WpfShell
                         if (reason == "completed")
                         {
                             statusText.Text = "任务完成 · " + bridge.StatusNote;
-                            if (notifyEnabled) ToastWindow.ShowToast("任务完成", "DSH 已处理完这一轮，点击回到 DSH。", FocusDsh);
+                            if (notifyEnabled) NativeNotifications.Show("任务完成", "DSH 已处理完这一轮，点击回到 DSH。");
                         }
                         else
                         {

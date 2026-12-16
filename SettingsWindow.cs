@@ -47,7 +47,7 @@ namespace WpfShell
             root.Children.Add(Label("通知"));
             notifyBox = new CheckBox
             {
-                Content = "通知：等待授权 / 任务完成时提醒（弹出确认条 / Toast 通知）",
+                Content = "通知：等待授权 / 任务完成时提醒（确认条 + 系统通知）",
                 IsChecked = prefs.Notify,
                 FontSize = 12,
                 Margin = new Thickness(0, 0, 0, 4)
@@ -57,7 +57,7 @@ namespace WpfShell
             root.Children.Add(notifyBox);
             root.Children.Add(new TextBlock
             {
-                Text = "关闭后桥接插件不再接管授权请求，DSH 桌面弹窗照常出现，也不弹任务完成 Toast。",
+                Text = "关闭后桥接插件不再接管授权请求，DSH 桌面弹窗照常出现，也不弹任务完成通知。",
                 FontSize = 11,
                 Foreground = new SolidColorBrush(Color.FromRgb(107, 114, 128)),
                 TextWrapping = TextWrapping.Wrap,

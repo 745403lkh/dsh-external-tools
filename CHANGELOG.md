@@ -1,5 +1,41 @@
 # 更新日志 / Changelog
 
+## [1.3.1-beta7] - 2026-12-16
+
+通知改回 Windows 原生（WinRT Toast + 自定义图标）；× 最小化到托盘，新增「退出」按钮。
+
+### 中文
+
+**通知**
+- 任务完成 / 点击穿透提示改用 **Windows 原生 Toast**（`CommunityToolkit.WinUI.Notifications` 7.1.2，WinRT），左侧图标用工具箱自己的 `app-256.png`（`AppLogoOverride`）
+- 点击 Toast 回到 DSH 窗口；删除自制 `ToastWindow`
+- 目标框架改为 `net8.0-windows10.0.19041.0`，新增 NuGet 依赖 `CommunityToolkit.WinUI.Notifications 7.1.2`（MIT）
+- 设置里的文案改回「系统通知」
+
+**托盘与退出**
+- 右上角 × 现在 **最小化到托盘**（`OnClosing` 拦截 → Hide，弹一次气泡提示）；托盘图标菜单：打开主窗口 / 显示·隐藏悬浮窗 / 切换点击穿透 / 退出 DSH 工具箱，双击恢复窗口
+- 左侧「设置」下面新增 **「退出」** 按钮：真正退出程序（`Application.Shutdown`）
+- 托盘图标由主窗口统一管理，HUD 不再另建一个（独立 `--hud` 启动时保留自己的托盘）
+
+**说明**
+- 工具箱与桥接插件版本一致：`1.3.1-beta7`（桥接插件无接口变化）
+
+### English
+
+Notifications back to native Windows WinRT Toasts with the app icon; the close button minimizes to the tray and a real Exit button was added.
+
+**Notifications**
+- Completion / click-through tips use Windows native Toast (`CommunityToolkit.WinUI.Notifications` 7.1.2, WinRT) with `AppLogoOverride` pointing at the app icon; clicking focuses DSH; custom ToastWindow removed
+- Target framework net8.0-windows10.0.19041.0; new NuGet dependency CommunityToolkit.WinUI.Notifications 7.1.2 (MIT)
+
+**Tray & exit**
+- The × button now minimizes to the tray (OnClosing → Hide, one balloon hint); tray menu: open main window / show-hide HUD / toggle click-through / exit; double-click restores
+- New **退出** button under Settings really exits
+- One shared tray icon owned by the main window (standalone --hud keeps its own)
+
+**Notes**
+- `1.3.1-beta7`
+
 ## [1.3.1-beta6] - 2026-12-16
 
 回退 beta5 的普通权限；壁纸只保留右键入口，且空白处也能右键。

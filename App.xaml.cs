@@ -14,6 +14,7 @@ namespace WpfShell
                 typeof(FrameworkElement),
                 new FrameworkPropertyMetadata(System.Windows.Markup.XmlLanguage.GetLanguage("zh-CN")));
             ApplyLanguageDictionary();
+            try { NativeNotifications.Initialize(); } catch { }
 
             try
             {

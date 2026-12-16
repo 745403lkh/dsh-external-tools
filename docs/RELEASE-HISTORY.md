@@ -34,6 +34,7 @@ Old packages removed from the workspace are listed below with their hashes, so a
 | 1.3.1-beta4 | `dsh-toolbox-1.3.1-beta4.exe` | 147,418,728 | `894B4D9CA97CFF05F71FCC69D51CC0453418D958C36AB91FF97109634F342175` | 保留在 `releases/1.3.1-beta4/`（在测，拖图诊断 + 右键选择壁纸兜底） |
 | 1.3.1-beta5 | `dsh-toolbox-1.3.1-beta5.exe` | 147,418,728 | `709CE4D47BE5075308644AE479EE9207562493EDCD4F9301EBEF85B43650A318` | 保留在 `releases/1.3.1-beta5/`（在测，asInvoker 修复拖图） |
 | 1.3.1-beta6 | `dsh-toolbox-1.3.1-beta6.exe` | 147,418,728 | `2B77A37F232E6521DE13F6C8B9E17A758F424D154854FBAAE52ED87C33EB13A8` | 保留在 `releases/1.3.1-beta6/`（在测，回退普通权限，壁纸仅右键且空白处可右键） |
+| 1.3.1-beta7 | `dsh-toolbox-1.3.1-beta7.exe` | 172,798,771 | `FBDDE3F3F0A4F588FF10B2E3DDC5BE68DFC66F44EBCE0E558C0D0E78482478B2` | 保留在 `releases/1.3.1-beta7/`（在测，WinRT 原生 Toast/最小化到托盘/退出按钮） |
 
 约定 / Rules：
 

@@ -14,6 +14,8 @@ namespace WpfShell
     {
         private MainForm controller;
         private string activeId = "home";
+        private System.Windows.Forms.NotifyIcon appTray;
+        private bool exiting;
 
         public MainWindow()
         {
@@ -22,6 +24,7 @@ namespace WpfShell
             controller = new MainForm();
             ApplyWallpaper();
             SetupWallpaperMenu();
+            SetupAppTray();
 
             Loaded += delegate
             {
@@ -353,12 +356,81 @@ namespace WpfShell
                 foreach (string old in System.IO.Directory.GetFiles(WallpaperDirectory, "wallpaper.*")) System.IO.File.Delete(old);
                 System.IO.File.Copy(file, System.IO.Path.Combine(WallpaperDirectory, "wallpaper" + ext), true);
                 ApplyWallpaper();
-                ToastWindow.ShowToast("壁纸已更换", "在主页右键可更换或移除壁纸。", null);
             }
             catch (Exception error)
             {
                 MessageBox.Show(this, "壁纸设置失败：" + error.Message, "DSH 工具箱", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
+        }
+
+        // ---- app tray: the close button minimizes here so notifications keep working ----------
+
+        private static System.Drawing.Icon AppIcon()
+        {
+            try
+            {
+                string exe = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
+                System.Drawing.Icon icon = System.Drawing.Icon.ExtractAssociatedIcon(exe);
+                if (icon != null) return icon;
+            }
+            catch { }
+            return System.Drawing.SystemIcons.Application;
+        }
+
+        private void SetupAppTray()
+        {
+            try
+            {
+                appTray = new System.Windows.Forms.NotifyIcon();
+                appTray.Icon = AppIcon();
+                appTray.Text = "DSH 工具箱";
+                System.Windows.Forms.ContextMenuStrip menu = new System.Windows.Forms.ContextMenuStrip();
+                menu.Items.Add("打开主窗口", null, delegate { ShowMainWindow(); });
+                menu.Items.Add("显示 / 隐藏悬浮窗", null, delegate { HudWindow.ToggleHudVisibility(); });
+                menu.Items.Add("切换点击穿透", null, delegate { HudWindow.ToggleClickThroughIfAny(); });
+                menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+                menu.Items.Add("退出 DSH 工具箱", null, delegate { ExitApplication(); });
+                appTray.ContextMenuStrip = menu;
+                appTray.DoubleClick += delegate { ShowMainWindow(); };
+                appTray.Visible = true;
+            }
+            catch { }
+        }
+
+        private void ShowMainWindow()
+        {
+            try
+            {
+                if (!IsVisible) Show();
+                if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+                Activate();
+            }
+            catch { }
+        }
+
+        private void Exit_Click(object sender, RoutedEventArgs e)
+        {
+            ExitApplication();
+        }
+
+        private void ExitApplication()
+        {
+            exiting = true;
+            try { if (appTray != null) { appTray.Visible = false; appTray.Dispose(); appTray = null; } } catch { }
+            try { Application.Current.Shutdown(); } catch { }
+        }
+
+        protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+        {
+            if (!exiting)
+            {
+                e.Cancel = true;
+                Hide();
+                try { if (appTray != null) appTray.ShowBalloonTip(2000, "DSH 工具箱", "已最小化到托盘，仍在后台接收通知；右键托盘图标可退出。", System.Windows.Forms.ToolTipIcon.None); } catch { }
+                return;
+            }
+            try { if (appTray != null) { appTray.Visible = false; appTray.Dispose(); appTray = null; } } catch { }
+            base.OnClosing(e);
         }
     }
 }

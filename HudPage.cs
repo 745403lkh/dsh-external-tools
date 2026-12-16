@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Runtime.InteropServices;
 
 namespace WpfShell
 {
@@ -28,6 +29,28 @@ namespace WpfShell
             }
             HudWindow.ShowOrActivate();
             return true;
+        }
+
+        [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
+        [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hWnd, int command);
+        [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hWnd);
+
+        /// <summary>Bring the DSH window to the front without un-maximizing it (used when a toast is clicked).</summary>
+        public static void FocusDsh()
+        {
+            try
+            {
+                foreach (System.Diagnostics.Process process in System.Diagnostics.Process.GetProcessesByName("DeepSeek Harness"))
+                {
+                    IntPtr handle = process.MainWindowHandle;
+                    if (handle == IntPtr.Zero) continue;
+                    if (IsIconic(handle)) ShowWindow(handle, 9);
+                    else ShowWindow(handle, 5);
+                    SetForegroundWindow(handle);
+                    break;
+                }
+            }
+            catch { }
         }
     }
 
