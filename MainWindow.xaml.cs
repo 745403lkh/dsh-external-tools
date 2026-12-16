@@ -20,7 +20,6 @@ namespace WpfShell
             InitializeComponent();
             MainForm.SuppressStartupDialogs = true;
             controller = new MainForm();
-            UpdateLanguageButton();
             ApplyWallpaper();
             SetupWallpaperMenu();
 
@@ -175,11 +174,6 @@ namespace WpfShell
             ShowHome();
         }
 
-        private void About_Click(object sender, RoutedEventArgs e)
-        {
-            OpenModule("about");
-        }
-
         private string CurrentProfile()
         {
             return (controller.Store == null || string.IsNullOrEmpty(controller.Store.ProfileDir))
@@ -194,7 +188,9 @@ namespace WpfShell
         {
             if (settingsWindow == null || !settingsWindow.IsLoaded)
             {
-                settingsWindow = new SettingsWindow();
+                settingsWindow = new SettingsWindow(
+                    delegate { ReloadForLanguage(); },
+                    delegate { OpenModule("about"); });
                 settingsWindow.Closed += delegate { settingsWindow = null; };
                 settingsWindow.Show();
             }
@@ -245,25 +241,6 @@ namespace WpfShell
                 BridgeHint.Visibility = state == BridgeState.NotInstalled ? Visibility.Visible : Visibility.Collapsed;
             }
             catch { }
-        }
-
-        private void UpdateLanguageButton()
-        {
-            string mode = L.Mode == L.LanguageMode.Chinese
-                ? S("LanguageChinese")
-                : (L.Mode == L.LanguageMode.English ? S("LanguageEnglish") : S("LanguageSystem"));
-            LanguageButton.Content = S("Language") + ": " + mode;
-        }
-
-        private void Language_Click(object sender, RoutedEventArgs e)
-        {
-            if (L.Mode == L.LanguageMode.System) L.SetMode(L.LanguageMode.Chinese);
-            else if (L.Mode == L.LanguageMode.Chinese) L.SetMode(L.LanguageMode.English);
-            else L.SetMode(L.LanguageMode.System);
-
-            App.ApplyLanguageDictionary();
-            ReloadForLanguage();
-            UpdateLanguageButton();
         }
 
         private void ReloadForLanguage()

@@ -29,6 +29,7 @@ Old packages removed from the workspace are listed below with their hashes, so a
 | 1.3.0-beta11 | `dsh-toolbox-1.3.0-beta11.exe` | 147,406,442 | `97F0E93F22E3DA6809E5A680FF33D50B4484FCD79C2244ECE199EA92E5A5A03B` | 保留在 `releases/1.3.0-beta11/`（在测，通知修复+美化/固定文字自适应/透明背景/带名字色板） |
 | 1.3.0 | `dsh-toolbox-1.3.0.exe` | 147,410,524 | `C396D11504E6BD75D8177DB0A2F230041401FBE861499A5D2D636219D138AAD9` | 保留在 `releases/1.3.0/`（正式版，含 `dsh-toolbox-bridge-1.3.0.tgz`） |
 | 1.3.1-beta1 | `dsh-toolbox-1.3.1-beta1.exe` | 147,414,632 | `CCF5BA69CEA3D26589DB79256239767716C799ECF203FD2040405043945FD497` | 保留在 `releases/1.3.1-beta1/`（在测，悬浮窗搬进工具区/拖图壁纸彩蛋） |
+| 1.3.1-beta2 | `dsh-toolbox-1.3.1-beta2.exe` | 147,414,632 | `19DEF9984DEEC870E987122414048431F0F63FE469449D6AD0310E67667C3ABF` | 保留在 `releases/1.3.1-beta2/`（在测，语言与关于收进设置） |
 
 约定 / Rules：
 

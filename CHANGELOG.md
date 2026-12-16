@@ -1,5 +1,32 @@
 # 更新日志 / Changelog
 
+## [1.3.1-beta2] - 2026-12-16
+
+把「语言」和「关于」也收进「设置」，左侧栏只留导航和强制写入开关。
+
+### 中文
+
+**改动**
+- 左侧去掉「关于」和「语言」按钮
+- 「设置」窗口新增：**语言**（跟随系统 / 中文 / English，选择后立即切换界面语言）和 **关于**（按钮打开关于页，旁边显示版本号）
+- 设置窗口现在包含：通知、语言、关于
+- 悬浮窗 HUD 页面、壁纸彩蛋等 1.3.1-beta1 的内容不变
+
+**说明**
+- 工具箱与桥接插件版本一致：`1.3.1-beta2`（桥接插件无接口变化）
+
+### English
+
+"Language" and "About" moved into the Settings window; the sidebar keeps only navigation plus the force-write switch.
+
+**Changed**
+- Removed the "关于" and "语言" buttons from the sidebar
+- Settings now has **语言** (system / 中文 / English, applied immediately) and **关于** (opens the About page, shows the version)
+- Settings contains: notifications, language, about; HUD page and wallpaper easter egg unchanged
+
+**Notes**
+- Toolbox and bridge plugin both `1.3.1-beta2`
+
 ## [1.3.1-beta1] - 2026-12-16
 
 整理工具箱界面：悬浮窗 HUD 与它的设置搬进总览「工具」；新增拖图设壁纸的小彩蛋。
