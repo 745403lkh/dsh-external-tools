@@ -6,6 +6,9 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Windows.Interop;
 using DshExternalTools;
 
 namespace WpfShell
@@ -22,6 +25,7 @@ namespace WpfShell
             controller = new MainForm();
             ApplyWallpaper();
             SetupWallpaperMenu();
+            SourceInitialized += MainWindow_SourceInitialized;
 
             Loaded += delegate
             {
@@ -334,31 +338,71 @@ namespace WpfShell
             HomeView.ContextMenu = menu;
         }
 
-        private static string GetDroppedImage(DragEventArgs e)
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+        private static extern void DragAcceptFiles(IntPtr hWnd, bool fAccept);
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+        private static extern uint DragQueryFile(IntPtr hDrop, uint iFile, StringBuilder lpszFile, uint cch);
+        [DllImport("shell32.dll")]
+        private static extern void DragFinish(IntPtr hDrop);
+        [DllImport("user32.dll")]
+        private static extern bool ChangeWindowMessageFilterEx(IntPtr hwnd, uint msg, uint action, IntPtr pChangeFilterStruct);
+
+        private const uint WM_DROPFILES = 0x0233;
+        private const uint WM_COPYDATA_MSG = 0x004A;
+        private const uint WM_COPYGLOBALDATA_MSG = 0x0049;
+        private const uint MSGFLT_ALLOW = 1;
+
+        /// <summary>
+        /// The EXE runs elevated (highestAvailable), so OLE drag-drop from a non-elevated Explorer is
+        /// blocked by UIPI. Accept the shell's WM_DROPFILES instead and allow that message through.
+        /// </summary>
+        private void MainWindow_SourceInitialized(object sender, EventArgs e)
         {
-            if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return null;
-            string[] files = e.Data.GetData(DataFormats.FileDrop) as string[];
-            if (files == null) return null;
-            foreach (string file in files)
+            try
             {
-                if (string.IsNullOrEmpty(file) || !System.IO.File.Exists(file)) continue;
-                string ext = System.IO.Path.GetExtension(file).ToLowerInvariant();
-                if (Array.IndexOf(WallpaperExtensions, ext) >= 0) return file;
+                IntPtr handle = new WindowInteropHelper(this).Handle;
+                DragAcceptFiles(handle, true);
+                ChangeWindowMessageFilterEx(handle, WM_DROPFILES, MSGFLT_ALLOW, IntPtr.Zero);
+                ChangeWindowMessageFilterEx(handle, WM_COPYDATA_MSG, MSGFLT_ALLOW, IntPtr.Zero);
+                ChangeWindowMessageFilterEx(handle, WM_COPYGLOBALDATA_MSG, MSGFLT_ALLOW, IntPtr.Zero);
+                HwndSource source = HwndSource.FromHwnd(handle);
+                if (source != null) source.AddHook(WndProc);
             }
-            return null;
+            catch { }
         }
 
-        private void Window_DragOver(object sender, DragEventArgs e)
+        private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
-            e.Effects = GetDroppedImage(e) != null ? DragDropEffects.Copy : DragDropEffects.None;
-            e.Handled = true;
+            if (msg == (int)WM_DROPFILES)
+            {
+                handled = true;
+                try
+                {
+                    IntPtr hDrop = wParam;
+                    uint count = DragQueryFile(hDrop, 0xFFFFFFFF, null, 0);
+                    for (uint i = 0; i < count; i++)
+                    {
+                        uint length = DragQueryFile(hDrop, i, null, 0);
+                        if (length == 0) continue;
+                        StringBuilder builder = new StringBuilder((int)length + 2);
+                        DragQueryFile(hDrop, i, builder, (uint)builder.Capacity);
+                        string file = builder.ToString();
+                        string ext = System.IO.Path.GetExtension(file).ToLowerInvariant();
+                        if (Array.IndexOf(WallpaperExtensions, ext) >= 0)
+                        {
+                            ApplyWallpaperFile(file);
+                            break;
+                        }
+                    }
+                    DragFinish(hDrop);
+                }
+                catch { }
+            }
+            return IntPtr.Zero;
         }
 
-        private void Window_Drop(object sender, DragEventArgs e)
+        private void ApplyWallpaperFile(string file)
         {
-            string file = GetDroppedImage(e);
-            e.Handled = true;
-            if (file == null) return;
             try
             {
                 string ext = System.IO.Path.GetExtension(file).ToLowerInvariant();

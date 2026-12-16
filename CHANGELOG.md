@@ -1,5 +1,29 @@
 # 更新日志 / Changelog
 
+## [1.3.1-beta3] - 2026-12-16
+
+补回左侧入口；修复管理员窗口收不到拖图。
+
+### 中文
+
+**修复**
+- 左侧**导航列表**新增「悬浮窗 HUD」一项（在「重装 DSH」下方，带 hud 图标），和其他工具一样有侧栏入口；总览「工具」里的卡片保留
+- 左侧「设置」按钮加回（在「强制写入」开关下方；beta1 误删）
+- 拖图壁纸没反应：EXE 以管理员运行（`highestAvailable`），Windows UIPI 会拦截普通权限资源管理器向提权窗口的 OLE 拖放。改用 shell 的 `WM_DROPFILES`（`DragAcceptFiles` + `ChangeWindowMessageFilterEx` 放行 `WM_DROPFILES` / `WM_COPYDATA` / `WM_COPYGLOBALDATA`）+ 窗口消息钩子，拖入图片即可设为壁纸
+
+**说明**
+- 工具箱与桥接插件版本一致：`1.3.1-beta3`（桥接插件无接口变化）
+
+### English
+
+**Fixed**
+- Added the "悬浮窗 HUD" entry to the left navigation list (below 重装 DSH, with hud icon); the tools-grid card stays
+- Added the "设置" button back to the left sidebar (below the force-write switch; accidentally removed in beta1)
+- Drag-image wallpaper did nothing: the EXE runs elevated (`highestAvailable`) so UIPI blocks OLE drag-drop from a normal Explorer. Now uses the shell's `WM_DROPFILES` (`DragAcceptFiles` + `ChangeWindowMessageFilterEx` allows `WM_DROPFILES` / `WM_COPYDATA` / `WM_COPYGLOBALDATA`) with a window message hook
+
+**Notes**
+- `1.3.1-beta3`
+
 ## [1.3.1-beta2] - 2026-12-16
 
 把「语言」和「关于」也收进「设置」，左侧栏只留导航和强制写入开关。
