@@ -44,7 +44,7 @@ namespace WpfShell
         private List<HudSessionItem> sessionItems = new List<HudSessionItem>();
         private readonly List<Entry> entries = new List<Entry>();
         private System.Windows.Forms.NotifyIcon tray;
-        private ApprovalPopup approvalPopup;
+        private string pendingApprovalId;
         private string currentSessionId;
         private bool clickThrough;
         private bool notifyEnabled = true;
@@ -237,6 +237,7 @@ namespace WpfShell
             bridge.EventReceived += OnBridgeEventThread;
             bridge.ConnectionChanged += delegate { Dispatcher.BeginInvoke(new Action(UpdateStatus)); };
             bridge.Start();
+            NativeNotifications.ApprovalChoice += OnApprovalChoice;
 
             // The main window owns the single app tray icon; a standalone --hud run keeps its own.
             if (!(Application.Current != null && Application.Current.MainWindow is MainWindow)) SetupTray();
@@ -617,16 +618,12 @@ namespace WpfShell
                 }
                 else if (ev.Type == "approval")
                 {
-                    if (notifyEnabled) ShowApprovalPopup(ev);
+                    if (notifyEnabled) ShowApprovalToast(ev);
                 }
                 else if (ev.Type == "approval-ended")
                 {
-                    if (approvalPopup != null && approvalPopup.ApprovalId == ev.ApprovalId)
-                    {
-                        ApprovalPopup popup = approvalPopup;
-                        approvalPopup = null;
-                        try { popup.Close(); } catch { }
-                    }
+                    try { NativeNotifications.DismissApproval(ev.ApprovalId); } catch { }
+                    if (pendingApprovalId == ev.ApprovalId) pendingApprovalId = null;
                     statusText.Text = ev.Outcome == "delegated" ? "已交回 DSH 窗口确认" : bridge.StatusNote;
                 }
                 else if (ev.Type == "bridge-error")
@@ -637,18 +634,27 @@ namespace WpfShell
             catch { }
         }
 
-        private void ShowApprovalPopup(BridgeEvent ev)
+        private void ShowApprovalToast(BridgeEvent ev)
         {
-            try { if (approvalPopup != null) approvalPopup.Close(); } catch { }
-            approvalPopup = new ApprovalPopup(ev, delegate (string id, string outcome) { ReturnApproval(id, outcome); });
-            approvalPopup.Closed += delegate { if (approvalPopup != null && approvalPopup.ApprovalId == ev.ApprovalId) approvalPopup = null; };
-            approvalPopup.Show();
+            pendingApprovalId = ev.ApprovalId;
+            NativeNotifications.ShowApproval(ev.ApprovalId, ev.ToolName, ev.Reason, ev.ExpiresAt);
+            statusText.Text = "需要授权：" + (string.IsNullOrEmpty(ev.ToolName) ? "操作" : ev.ToolName) + "（见系统通知）";
         }
 
-        private async void ReturnApproval(string id, string outcome)
+        private void OnApprovalChoice(string id, string outcome)
         {
-            string error = await bridge.RespondApprovalAsync(id, outcome);
-            if (error != null) statusText.Text = "授权回传失败：" + error;
+            if (string.IsNullOrEmpty(id)) return;
+            if (pendingApprovalId != null && id != pendingApprovalId) return;
+            Dispatcher.BeginInvoke(new Action(async delegate
+            {
+                try
+                {
+                    string error = await bridge.RespondApprovalAsync(id, outcome);
+                    if (error != null) statusText.Text = "授权回传失败：" + error;
+                    else statusText.Text = (outcome == "allowed-once" ? "已允许 · " : "已拒绝 · ") + bridge.StatusNote;
+                }
+                catch { }
+            }));
         }
 
         private void AddEntry(string role, string text, bool done)
@@ -1023,140 +1029,8 @@ namespace WpfShell
             }
             catch { }
             try { if (tray != null) { tray.Visible = false; tray.Dispose(); } } catch { }
-            try { if (approvalPopup != null) approvalPopup.Close(); } catch { }
+            try { NativeNotifications.ApprovalChoice -= OnApprovalChoice; } catch { }
             try { bridge.Dispose(); } catch { }
         }
-    }
-
-    /// <summary>Small always-on-top confirmation card for approval/request.</summary>
-    public class ApprovalPopup : Window
-    {
-        private readonly DispatcherTimer timer = new DispatcherTimer();
-        private readonly TextBlock countdown = new TextBlock();
-        private readonly long expiresAt;
-        public string ApprovalId { get; private set; }
-
-        public ApprovalPopup(BridgeEvent ev, Action<string, string> respond)
-        {
-            ApprovalId = ev.ApprovalId ?? "";
-            expiresAt = ev.ExpiresAt;
-            WindowStyle = WindowStyle.None;
-            AllowsTransparency = true;
-            Background = Brushes.Transparent;
-            Topmost = true;
-            ShowInTaskbar = false;
-            SizeToContent = SizeToContent.Height;
-            Width = 420;
-            WindowStartupLocation = WindowStartupLocation.Manual;
-            Left = SystemParameters.WorkArea.Right - 440;
-            Top = SystemParameters.WorkArea.Bottom - 190;
-            FontFamily = new FontFamily("Microsoft YaHei UI, Segoe UI");
-
-            StackPanel body = new StackPanel();
-            StackPanel headerRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
-            Image badge = new Image { Width = 28, Height = 28, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
-            try { badge.Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/app-256.png")); } catch { }
-            headerRow.Children.Add(badge);
-            StackPanel heading = new StackPanel();
-            heading.Children.Add(new TextBlock
-            {
-                Text = "DSH 工具箱 · 需要授权",
-                FontSize = 10,
-                Foreground = new SolidColorBrush(Color.FromRgb(148, 163, 184))
-            });
-            heading.Children.Add(new TextBlock
-            {
-                Text = string.IsNullOrEmpty(ev.ToolName) ? "操作" : ev.ToolName,
-                FontSize = 14,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = Brushes.White
-            });
-            headerRow.Children.Add(heading);
-            body.Children.Add(headerRow);
-            string reason = ev.Reason ?? "";
-            if (reason.Length > 400) reason = reason.Substring(0, 400) + "…";
-            body.Children.Add(new TextBlock
-            {
-                Text = string.IsNullOrEmpty(reason) ? "（无描述）" : reason,
-                FontSize = 12,
-                Foreground = new SolidColorBrush(Color.FromRgb(229, 231, 235)),
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 4, 0, 6)
-            });
-
-            StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 4) };
-            buttons.Children.Add(ActionButton("允许", Color.FromRgb(22, 101, 52), delegate { respond(ApprovalId, "allowed-once"); Close(); }));
-            buttons.Children.Add(ActionButton("拒绝", Color.FromRgb(153, 27, 27), delegate { respond(ApprovalId, "rejected"); Close(); }));
-            buttons.Children.Add(ActionButton("打开 DSH", Color.FromRgb(51, 65, 85), delegate { BringDsh(); }));
-            body.Children.Add(buttons);
-
-            countdown.Text = "";
-            countdown.FontSize = 11;
-            countdown.Foreground = new SolidColorBrush(Color.FromRgb(148, 163, 184));
-            body.Children.Add(countdown);
-
-            Border shell = new Border
-            {
-                CornerRadius = new CornerRadius(14),
-                Padding = new Thickness(16, 13, 16, 12),
-                Background = new SolidColorBrush(Color.FromArgb(246, 17, 24, 39)),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(96, 165, 250)),
-                BorderThickness = new Thickness(1),
-                Child = body
-            };
-            Content = shell;
-
-            timer.Interval = TimeSpan.FromMilliseconds(250);
-            timer.Tick += delegate { UpdateCountdown(); };
-            timer.Start();
-            Closed += delegate { timer.Stop(); };
-            UpdateCountdown();
-        }
-
-        private static Button ActionButton(string text, Color background, Action click)
-        {
-            Button button = new Button
-            {
-                Content = text,
-                Margin = new Thickness(0, 0, 8, 0),
-                Padding = new Thickness(12, 4, 12, 4),
-                Background = new SolidColorBrush(background),
-                Foreground = Brushes.White,
-                BorderThickness = new Thickness(0),
-                Cursor = Cursors.Hand,
-                FontSize = 12
-            };
-            button.Click += delegate { click(); };
-            return button;
-        }
-
-        private void UpdateCountdown()
-        {
-            if (expiresAt <= 0) { countdown.Text = ""; return; }
-            double remain = (expiresAt - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) / 1000.0;
-            if (remain > 0) countdown.Text = Math.Ceiling(remain).ToString(CultureInfo.InvariantCulture) + " 秒内未处理将交回 DSH 窗口";
-            else countdown.Text = "已交回 DSH 窗口，请在 DSH 中确认";
-        }
-
-        private static void BringDsh()
-        {
-            try
-            {
-                foreach (System.Diagnostics.Process process in System.Diagnostics.Process.GetProcessesByName("DeepSeek Harness"))
-                {
-                    IntPtr handle = process.MainWindowHandle;
-                    if (handle == IntPtr.Zero) continue;
-                    if (IsIconic(handle)) ShowWindow(handle, 9);
-                    else ShowWindow(handle, 5);
-                    SetForegroundWindow(handle);
-                    break;
-                }
-            }
-            catch { }
-        }
-
-        [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
-        [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hWnd, int command);
-        [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hWnd);
     }
 }

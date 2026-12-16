@@ -47,7 +47,7 @@ namespace WpfShell
             root.Children.Add(Label("通知"));
             notifyBox = new CheckBox
             {
-                Content = "通知：等待授权 / 任务完成时提醒（确认条 + 系统通知）",
+                Content = "通知：等待授权 / 任务完成时提醒（Windows 系统通知）",
                 IsChecked = prefs.Notify,
                 FontSize = 12,
                 Margin = new Thickness(0, 0, 0, 4)

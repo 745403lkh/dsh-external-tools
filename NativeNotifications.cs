@@ -13,6 +13,9 @@ namespace WpfShell
     {
         private static bool initialized;
 
+        /// <summary>(approvalId, outcome) raised when the user clicks 允许 / 拒绝 on an approval toast.</summary>
+        public static event Action<string, string> ApprovalChoice;
+
         public static void Initialize()
         {
             if (initialized) return;
@@ -21,10 +24,37 @@ namespace WpfShell
             {
                 ToastNotificationManagerCompat.OnActivated += delegate (ToastNotificationActivatedEventArgsCompat args)
                 {
-                    try { HudLauncher.FocusDsh(); } catch { }
+                    try { OnToastActivated(args.Argument ?? ""); } catch { }
                 };
             }
             catch { }
+        }
+
+        private static string Decode(string value)
+        {
+            try { return Uri.UnescapeDataString(value.Replace('+', ' ')); } catch { return value; }
+        }
+
+        private static void OnToastActivated(string argument)
+        {
+            string action = "";
+            string id = "";
+            foreach (string part in argument.Split(new char[] { '&' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                int eq = part.IndexOf('=');
+                if (eq <= 0) continue;
+                string key = Decode(part.Substring(0, eq));
+                string val = Decode(part.Substring(eq + 1));
+                if (key == "action") action = val;
+                else if (key == "id") id = val;
+            }
+            if ((action == "allow" || action == "deny") && !string.IsNullOrEmpty(id))
+            {
+                Action<string, string> handler = ApprovalChoice;
+                if (handler != null) handler(id, action == "allow" ? "allowed-once" : "rejected");
+                return;
+            }
+            HudLauncher.FocusDsh();
         }
 
         private static string IconPath()
@@ -68,6 +98,56 @@ namespace WpfShell
                 builder.Show();
             }
             catch { }
+        }
+
+        private static string TagFor(string approvalId)
+        {
+            string tag = "ap" + (approvalId ?? "");
+            if (tag.Length > 16) tag = tag.Substring(0, 16);
+            return tag;
+        }
+
+        /// <summary>Shows the native approval toast with 允许 / 拒绝 buttons.</summary>
+        public static void ShowApproval(string approvalId, string toolName, string reason, long expiresAt)
+        {
+            try
+            {
+                Initialize();
+                ToastContentBuilder builder = new ToastContentBuilder();
+                builder.AddArgument("action", "open");
+                builder.AddArgument("id", approvalId ?? "");
+                builder.AddText("需要授权");
+                builder.AddText(string.IsNullOrEmpty(toolName) ? "操作" : toolName);
+                string detail = reason ?? "";
+                if (detail.Length > 160) detail = detail.Substring(0, 160) + "…";
+                if (detail.Length > 0) builder.AddText(detail);
+                if (expiresAt > 0)
+                {
+                    double remain = (expiresAt - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) / 1000.0;
+                    if (remain > 0) builder.AddText(Math.Ceiling(remain).ToString("0") + " 秒内未处理将交回 DSH 窗口");
+                }
+                string id = approvalId ?? "";
+                builder.AddButton(new ToastButton().SetContent("允许").AddArgument("action", "allow").AddArgument("id", id));
+                builder.AddButton(new ToastButton().SetContent("拒绝").AddArgument("action", "deny").AddArgument("id", id));
+                string icon = IconPath();
+                if (!string.IsNullOrEmpty(icon))
+                {
+                    try { builder.AddAppLogoOverride(new Uri(icon), ToastGenericAppLogoCrop.Circle); } catch { }
+                }
+                string tag = TagFor(id);
+                builder.Show(delegate (Windows.UI.Notifications.ToastNotification toast)
+                {
+                    toast.Tag = tag;
+                    toast.Group = "approval";
+                });
+            }
+            catch { }
+        }
+
+        /// <summary>Removes an approval toast from the screen / notification center.</summary>
+        public static void DismissApproval(string approvalId)
+        {
+            try { ToastNotificationManagerCompat.History.Remove(TagFor(approvalId ?? ""), "approval"); } catch { }
         }
     }
 }

@@ -1,5 +1,34 @@
 # 更新日志 / Changelog
 
+## [1.3.1-beta8] - 2026-12-16
+
+授权请求也改用 Windows 原生 Toast（带「允许 / 拒绝」按钮）。
+
+### 中文
+
+**改动**
+- 授权请求到来时不再弹自绘的 `ApprovalPopup` 确认条（该类已删除），改发 **Windows 原生 Toast**：
+  - 「需要授权」+ 工具名 + 原因（截断）+ 剩余秒数
+  - 按钮 **「允许」→ allowed-once**、**「拒绝」→ rejected**；Toast 带 tag/group，处理完自动撤下
+  - 点按钮 → `ToastNotificationManagerCompat.OnActivated` → `NativeNotifications.ApprovalChoice` → HUD 调桥接 `/approval` 回传；点正文 → 回到 DSH 窗口
+  - `approval-ended`（含超时 delegated）→ 撤下该 Toast
+- HUD 状态栏显示「需要授权：<工具>（见系统通知）」；超时 12 秒仍自动交回 DSH 桌面弹窗
+- 通知开关 / 桥接逻辑不变
+
+**说明**
+- 工具箱与桥接插件版本一致：`1.3.1-beta8`（桥接插件无接口变化）
+
+### English
+
+**Changed**
+- Approvals now use a native Windows Toast with 允许 / 拒绝 buttons instead of the custom `ApprovalPopup` window (deleted):
+  - "需要授权" + tool name + reason + seconds left; buttons map to allowed-once / rejected; toast has tag/group and is removed on approval-ended
+  - Button clicks arrive via `ToastNotificationManagerCompat.OnActivated` → `NativeNotifications.ApprovalChoice` → HUD posts `/approval`; body click focuses DSH
+  - The 12 s lease fallback to DSH's desktop dialog is unchanged
+
+**Notes**
+- `1.3.1-beta8`
+
 ## [1.3.1-beta7] - 2026-12-16
 
 通知改回 Windows 原生（WinRT Toast + 自定义图标）；× 最小化到托盘，新增「退出」按钮。
