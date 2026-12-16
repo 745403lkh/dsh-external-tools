@@ -1,5 +1,35 @@
 # 更新日志 / Changelog
 
+## [1.3.1-beta5] - 2026-12-16
+
+拖图壁纸：EXE 改为普通权限启动（asInvoker），解决系统拦截拖放。
+
+### 中文
+
+**修复**
+- `drop.log` 显示注册 API 全部成功，但窗口从未收到 `WM_DROPFILES` —— Windows 的 UIPI 在提权窗口上仍拦截了来自普通权限资源管理器的拖放
+- `app.manifest` 的 `requestedExecutionLevel` 从 `highestAvailable` 改为 `asInvoker`：默认以普通权限启动，不再请求 UAC，资源管理器拖图恢复正常
+- 需要管理员权限的操作由对应安装器/工具自行提权（例如重装 DSH 的安装包）
+- 保留 `WM_DROPFILES` 接收、`drop.log` 诊断，以及右键「选择壁纸图片…」兜底
+
+**注意**
+- 如果你手动「以管理员身份运行」exe，拖放可能仍被 UIPI 拦；请用右键「选择壁纸图片…」，或普通方式启动
+
+**说明**
+- 工具箱与桥接插件版本一致：`1.3.1-beta5`（桥接插件无接口变化）
+
+### English
+
+**Fixed**
+- `drop.log` showed every registration call succeeded yet the window never received `WM_DROPFILES` — UIPI still blocks drops into the elevated window
+- `app.manifest` `requestedExecutionLevel` changed from `highestAvailable` to `asInvoker`: the EXE starts normally without UAC, so Explorer drag-drop works
+- Admin-only steps are elevated by their own installers/tools
+- Kept the `WM_DROPFILES` handler, `drop.log` and the right-click "选择壁纸图片…" fallback
+
+**Notes**
+- If you explicitly "Run as administrator", drops may still be blocked — use the right-click picker
+- `1.3.1-beta5`
+
 ## [1.3.1-beta4] - 2026-12-16
 
 拖图仍不生效：加诊断与二次注册，并加右键「选择壁纸图片…」兜底。
