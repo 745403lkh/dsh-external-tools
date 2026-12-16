@@ -31,6 +31,7 @@ Old packages removed from the workspace are listed below with their hashes, so a
 | 1.3.1-beta1 | `dsh-toolbox-1.3.1-beta1.exe` | 147,414,632 | `CCF5BA69CEA3D26589DB79256239767716C799ECF203FD2040405043945FD497` | 保留在 `releases/1.3.1-beta1/`（在测，悬浮窗搬进工具区/拖图壁纸彩蛋） |
 | 1.3.1-beta2 | `dsh-toolbox-1.3.1-beta2.exe` | 147,414,632 | `19DEF9984DEEC870E987122414048431F0F63FE469449D6AD0310E67667C3ABF` | 保留在 `releases/1.3.1-beta2/`（在测，语言与关于收进设置） |
 | 1.3.1-beta3 | `dsh-toolbox-1.3.1-beta3.exe` | 147,418,728 | `C6519FA30F5E0E62F093D9C5B9005217A69DCD3F2272E6A46796B1E4C36D2AD6` | 保留在 `releases/1.3.1-beta3/`（在测，补回悬浮窗侧栏入口/设置按钮，修管理员窗口拖图） |
+| 1.3.1-beta4 | `dsh-toolbox-1.3.1-beta4.exe` | 147,418,728 | `894B4D9CA97CFF05F71FCC69D51CC0453418D958C36AB91FF97109634F342175` | 保留在 `releases/1.3.1-beta4/`（在测，拖图诊断 + 右键选择壁纸兜底） |
 
 约定 / Rules：
 

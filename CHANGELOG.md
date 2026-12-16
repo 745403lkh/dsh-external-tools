@@ -1,5 +1,33 @@
 # 更新日志 / Changelog
 
+## [1.3.1-beta4] - 2026-12-16
+
+拖图仍不生效：加诊断与二次注册，并加右键「选择壁纸图片…」兜底。
+
+### 中文
+
+**修复 / 诊断**
+- 拖放注册在 `SourceInitialized` 之外，`Loaded` 后再注册一次（`DragAcceptFiles` + `ChangeWindowMessageFilterEx`），同时补上进程级的 `ChangeWindowMessageFilter`
+- 写入 `%LOCALAPPDATA%\dsh-toolbox\drop.log`：注册时各项 API 返回值、收到 `WM_DROPFILES` 的次数与文件路径、异常信息
+- 主页右键新增 **「选择壁纸图片…」**（文件对话框）——即使拖放被系统策略挡了也能设壁纸
+- 右键菜单提示改为「也可以把图片拖到主页设为壁纸」
+
+**说明**
+- 工具箱与桥接插件版本一致：`1.3.1-beta4`（桥接插件无接口变化）
+
+### English
+
+Drag-drop diagnostics + second registration, plus a right-click "选择壁纸图片…" fallback.
+
+**Changes**
+- Register drop target again on `Loaded` (`DragAcceptFiles` + `ChangeWindowMessageFilterEx`) and also call the process-wide `ChangeWindowMessageFilter`
+- Log to `%LOCALAPPDATA%\dsh-toolbox\drop.log`: API results, `WM_DROPFILES` hits and paths, exceptions
+- Home context menu gains **选择壁纸图片…** (file picker) so wallpaper still works if drop is blocked
+- Hint text updated
+
+**Notes**
+- `1.3.1-beta4`
+
 ## [1.3.1-beta3] - 2026-12-16
 
 补回左侧入口；修复管理员窗口收不到拖图。

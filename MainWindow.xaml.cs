@@ -36,6 +36,7 @@ namespace WpfShell
                 if (string.IsNullOrEmpty(start) || start == "home") { SetActive("home"); RefreshHome(); }
                 else OpenModule(start);
                 StartBridgePill();
+                try { AttachDropTarget("Loaded"); } catch (Exception error) { DropLog("Loaded attach exception: " + error); }
             };
             SizeChanged += delegate { FitContent(); };
         }
@@ -331,9 +332,20 @@ namespace WpfShell
                 catch { }
                 ApplyWallpaper();
             };
+            MenuItem chooseWallpaper = new MenuItem { Header = "选择壁纸图片…" };
+            chooseWallpaper.Click += delegate
+            {
+                Microsoft.Win32.OpenFileDialog dialog = new Microsoft.Win32.OpenFileDialog
+                {
+                    Title = "选择壁纸图片",
+                    Filter = "图片|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff|所有文件|*.*"
+                };
+                if (dialog.ShowDialog(this) == true) ApplyWallpaperFile(dialog.FileName);
+            };
             ContextMenu menu = new ContextMenu();
+            menu.Items.Add(chooseWallpaper);
             menu.Items.Add(removeWallpaper);
-            menu.Items.Add(new MenuItem { Header = "把图片拖到主页可设为壁纸", IsEnabled = false });
+            menu.Items.Add(new MenuItem { Header = "也可以把图片拖到主页设为壁纸", IsEnabled = false });
             menu.Opened += delegate { removeWallpaper.IsEnabled = FindWallpaperFile() != null; };
             HomeView.ContextMenu = menu;
         }
@@ -346,11 +358,25 @@ namespace WpfShell
         private static extern void DragFinish(IntPtr hDrop);
         [DllImport("user32.dll")]
         private static extern bool ChangeWindowMessageFilterEx(IntPtr hwnd, uint msg, uint action, IntPtr pChangeFilterStruct);
+        [DllImport("user32.dll")]
+        private static extern bool ChangeWindowMessageFilter(uint msg, uint flags);
 
         private const uint WM_DROPFILES = 0x0233;
         private const uint WM_COPYDATA_MSG = 0x004A;
         private const uint WM_COPYGLOBALDATA_MSG = 0x0049;
         private const uint MSGFLT_ALLOW = 1;
+        private bool dropHookAdded;
+
+        private static void DropLog(string line)
+        {
+            try
+            {
+                System.IO.Directory.CreateDirectory(BridgeClient.StateDirectory);
+                System.IO.File.AppendAllText(System.IO.Path.Combine(BridgeClient.StateDirectory, "drop.log"),
+                    DateTime.Now.ToString("HH:mm:ss") + " " + line + "\n");
+            }
+            catch { }
+        }
 
         /// <summary>
         /// The EXE runs elevated (highestAvailable), so OLE drag-drop from a non-elevated Explorer is
@@ -360,15 +386,27 @@ namespace WpfShell
         {
             try
             {
-                IntPtr handle = new WindowInteropHelper(this).Handle;
-                DragAcceptFiles(handle, true);
-                ChangeWindowMessageFilterEx(handle, WM_DROPFILES, MSGFLT_ALLOW, IntPtr.Zero);
-                ChangeWindowMessageFilterEx(handle, WM_COPYDATA_MSG, MSGFLT_ALLOW, IntPtr.Zero);
-                ChangeWindowMessageFilterEx(handle, WM_COPYGLOBALDATA_MSG, MSGFLT_ALLOW, IntPtr.Zero);
-                HwndSource source = HwndSource.FromHwnd(handle);
-                if (source != null) source.AddHook(WndProc);
+                AttachDropTarget("SourceInitialized");
             }
-            catch { }
+            catch (Exception error) { DropLog("SourceInitialized exception: " + error); }
+        }
+
+        private void AttachDropTarget(string where)
+        {
+            IntPtr handle = new WindowInteropHelper(this).Handle;
+            DragAcceptFiles(handle, true);
+            bool a = ChangeWindowMessageFilterEx(handle, WM_DROPFILES, MSGFLT_ALLOW, IntPtr.Zero);
+            bool b = ChangeWindowMessageFilterEx(handle, WM_COPYDATA_MSG, MSGFLT_ALLOW, IntPtr.Zero);
+            bool c = ChangeWindowMessageFilterEx(handle, WM_COPYGLOBALDATA_MSG, MSGFLT_ALLOW, IntPtr.Zero);
+            bool d = ChangeWindowMessageFilter(WM_DROPFILES, MSGFLT_ALLOW);
+            bool e2 = ChangeWindowMessageFilter(WM_COPYDATA_MSG, MSGFLT_ALLOW);
+            bool f = ChangeWindowMessageFilter(WM_COPYGLOBALDATA_MSG, MSGFLT_ALLOW);
+            if (!dropHookAdded)
+            {
+                HwndSource source = HwndSource.FromHwnd(handle);
+                if (source != null) { source.AddHook(WndProc); dropHookAdded = true; }
+            }
+            DropLog("attach(" + where + ") hwnd=0x" + handle.ToInt64().ToString("X") + " ex=[" + a + "," + b + "," + c + "] old=[" + d + "," + e2 + "," + f + "]");
         }
 
         private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -380,6 +418,7 @@ namespace WpfShell
                 {
                     IntPtr hDrop = wParam;
                     uint count = DragQueryFile(hDrop, 0xFFFFFFFF, null, 0);
+                    DropLog("WM_DROPFILES count=" + count);
                     for (uint i = 0; i < count; i++)
                     {
                         uint length = DragQueryFile(hDrop, i, null, 0);
@@ -387,6 +426,7 @@ namespace WpfShell
                         StringBuilder builder = new StringBuilder((int)length + 2);
                         DragQueryFile(hDrop, i, builder, (uint)builder.Capacity);
                         string file = builder.ToString();
+                        DropLog("  dropped: " + file);
                         string ext = System.IO.Path.GetExtension(file).ToLowerInvariant();
                         if (Array.IndexOf(WallpaperExtensions, ext) >= 0)
                         {
@@ -396,7 +436,7 @@ namespace WpfShell
                     }
                     DragFinish(hDrop);
                 }
-                catch { }
+                catch (Exception error) { DropLog("WM_DROPFILES exception: " + error); }
             }
             return IntPtr.Zero;
         }
