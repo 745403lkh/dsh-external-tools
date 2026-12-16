@@ -1,5 +1,35 @@
 # 更新日志 / Changelog
 
+## [1.3.1-beta1] - 2026-12-16
+
+整理工具箱界面：悬浮窗 HUD 与它的设置搬进总览「工具」；新增拖图设壁纸的小彩蛋。
+
+### 中文
+
+**改动**
+- 左侧去掉「悬浮窗 HUD」按钮；总览「工具」新增一张 **悬浮窗 HUD** 卡片，点进去是悬浮窗页面
+- 「悬浮窗 HUD」页：打开悬浮窗按钮 + 内容详细度、字体颜色、背景颜色、透明背景、文字深浅、透明度、字号、点击穿透、快捷键。**不含桥接状态和通知**
+- 左侧「设置」只保留 **通知** 开关；桥接状态仍在右上角胶囊（未安装时提示照旧）
+- 桥接插件同步版本号 `1.3.1-beta1`（无接口变化）
+
+**小彩蛋**
+- 把图片（png / jpg / bmp / gif / tif）拖到工具箱主页 → 变成主页壁纸（复制到 `%LOCALAPPDATA%\dsh-toolbox\wallpaper.*`，重启保留）
+- 主页右键「移除壁纸」；壁纸带半透明遮罩，标题和卡片仍可读
+
+### English
+
+Toolbox layout cleanup: the HUD and its settings move into the overview "工具" cards; plus a drag-an-image wallpaper easter egg.
+
+**Changed**
+- Removed the "悬浮窗 HUD" button from the sidebar; the overview tools grid now has a **悬浮窗 HUD** card that opens a HUD page
+- HUD page: open button + detail level, text/background colour, transparent background, text depth, opacity, font size, click-through and hotkeys — no bridge status or notifications
+- Sidebar "设置" now only holds the **notifications** switch; bridge status stays in the top-right capsule
+- Bridge plugin bumped to `1.3.1-beta1` (no interface change)
+
+**Easter egg**
+- Drop an image (png / jpg / bmp / gif / tif) on the home page to set it as wallpaper (copied to `%LOCALAPPDATA%\dsh-toolbox\wallpaper.*`, kept across restarts)
+- Right-click the home page → 移除壁纸; a translucent veil keeps text readable
+
 ## [1.3.0] - 2026-12-15
 
 ### 中文

@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using DshExternalTools;
 
@@ -20,6 +21,8 @@ namespace WpfShell
             MainForm.SuppressStartupDialogs = true;
             controller = new MainForm();
             UpdateLanguageButton();
+            ApplyWallpaper();
+            SetupWallpaperMenu();
 
             Loaded += delegate
             {
@@ -177,21 +180,6 @@ namespace WpfShell
             OpenModule("about");
         }
 
-        private async void Hud_Click(object sender, RoutedEventArgs e)
-        {
-            // The HUD only works with the bridge plugin: tell a not-installed user how to get it.
-            BridgeState state = await BridgeProbe.CheckAsync(CurrentProfile());
-            if (state != BridgeState.Running)
-            {
-                string body = state == BridgeState.NotInstalled
-                    ? "请安装或开启桥接插件。\n\n在插件安装输入 dsh-toolbox-bridge 即可安装桥接插件。\n安装后重启 DSH，并确认插件开关已打开。"
-                    : "请安装或开启桥接插件。\n\n桥接插件已安装但没有运行：请确认 DSH 已启动、插件开关已打开，然后重试。";
-                MessageBox.Show(this, body, "DSH 工具箱", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-            HudWindow.ShowOrActivate();
-        }
-
         private string CurrentProfile()
         {
             return (controller.Store == null || string.IsNullOrEmpty(controller.Store.ProfileDir))
@@ -294,6 +282,118 @@ namespace WpfShell
             else
             {
                 OpenModule(current);
+            }
+        }
+
+        // ---- wallpaper easter egg: drop an image on the home page ---------------------
+
+        private static readonly string[] WallpaperExtensions = { ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff" };
+
+        private static string WallpaperDirectory
+        {
+            get { return BridgeClient.StateDirectory; }
+        }
+
+        private static string FindWallpaperFile()
+        {
+            try
+            {
+                foreach (string ext in WallpaperExtensions)
+                {
+                    string path = System.IO.Path.Combine(WallpaperDirectory, "wallpaper" + ext);
+                    if (System.IO.File.Exists(path)) return path;
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        private void ApplyWallpaper()
+        {
+            try
+            {
+                string path = FindWallpaperFile();
+                if (path == null)
+                {
+                    WallpaperImage.Source = null;
+                    WallpaperImage.Visibility = Visibility.Collapsed;
+                    WallpaperVeil.Visibility = Visibility.Collapsed;
+                    return;
+                }
+                BitmapImage bitmap = new BitmapImage();
+                bitmap.BeginInit();
+                bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                bitmap.UriSource = new Uri(path);
+                bitmap.EndInit();
+                bitmap.Freeze();
+                WallpaperImage.Source = bitmap;
+                WallpaperImage.Visibility = Visibility.Visible;
+                WallpaperVeil.Visibility = Visibility.Visible;
+            }
+            catch
+            {
+                WallpaperImage.Source = null;
+                WallpaperImage.Visibility = Visibility.Collapsed;
+                WallpaperVeil.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private void SetupWallpaperMenu()
+        {
+            MenuItem removeWallpaper = new MenuItem { Header = "移除壁纸" };
+            removeWallpaper.Click += delegate
+            {
+                try
+                {
+                    foreach (string old in System.IO.Directory.GetFiles(WallpaperDirectory, "wallpaper.*")) System.IO.File.Delete(old);
+                }
+                catch { }
+                ApplyWallpaper();
+            };
+            ContextMenu menu = new ContextMenu();
+            menu.Items.Add(removeWallpaper);
+            menu.Items.Add(new MenuItem { Header = "把图片拖到主页可设为壁纸", IsEnabled = false });
+            menu.Opened += delegate { removeWallpaper.IsEnabled = FindWallpaperFile() != null; };
+            HomeView.ContextMenu = menu;
+        }
+
+        private static string GetDroppedImage(DragEventArgs e)
+        {
+            if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return null;
+            string[] files = e.Data.GetData(DataFormats.FileDrop) as string[];
+            if (files == null) return null;
+            foreach (string file in files)
+            {
+                if (string.IsNullOrEmpty(file) || !System.IO.File.Exists(file)) continue;
+                string ext = System.IO.Path.GetExtension(file).ToLowerInvariant();
+                if (Array.IndexOf(WallpaperExtensions, ext) >= 0) return file;
+            }
+            return null;
+        }
+
+        private void Window_DragOver(object sender, DragEventArgs e)
+        {
+            e.Effects = GetDroppedImage(e) != null ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        }
+
+        private void Window_Drop(object sender, DragEventArgs e)
+        {
+            string file = GetDroppedImage(e);
+            e.Handled = true;
+            if (file == null) return;
+            try
+            {
+                string ext = System.IO.Path.GetExtension(file).ToLowerInvariant();
+                System.IO.Directory.CreateDirectory(WallpaperDirectory);
+                foreach (string old in System.IO.Directory.GetFiles(WallpaperDirectory, "wallpaper.*")) System.IO.File.Delete(old);
+                System.IO.File.Copy(file, System.IO.Path.Combine(WallpaperDirectory, "wallpaper" + ext), true);
+                ApplyWallpaper();
+                ToastWindow.ShowToast("壁纸已更换", "拖入图片可更换；在主页右键可移除壁纸。", null);
+            }
+            catch (Exception error)
+            {
+                MessageBox.Show(this, "壁纸设置失败：" + error.Message, "DSH 工具箱", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
     }

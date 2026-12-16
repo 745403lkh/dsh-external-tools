@@ -6,7 +6,8 @@
         Width="1100" Height="680"
         MinWidth="1100" MinHeight="680"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource PageBrush}">
+        Background="{StaticResource PageBrush}"
+        AllowDrop="True" DragOver="Window_DragOver" Drop="Window_Drop">
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="220" />
@@ -56,8 +57,6 @@
 
                 <Border Height="1" Background="{StaticResource LineBrush}" Margin="6,14,6,10" />
                 <CheckBox x:Name="ForceWriteCheck" Content="{DynamicResource ForceWrite}" FontSize="10" Margin="8,0,0,6" Checked="ForceWrite_Changed" Unchecked="ForceWrite_Changed" />
-                <Button Content="悬浮窗 HUD" Height="30" Margin="0,0,0,6" Click="Hud_Click" />
-                <Button Content="设置" Height="30" Margin="0,0,0,6" Click="Settings_Click" />
                 <Button Content="{DynamicResource About}" Height="30" Margin="0,0,0,6" Click="About_Click" />
                 <Button x:Name="LanguageButton" Height="30" Margin="0,0,0,6" Click="Language_Click" />
                 <TextBlock Text="{DynamicResource FooterVersion}" FontSize="10" Foreground="{StaticResource MutedBrush}" Margin="10,4" />
@@ -74,6 +73,8 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
+                <Image x:Name="WallpaperImage" Grid.RowSpan="3" Stretch="UniformToFill" Visibility="Collapsed" Panel.ZIndex="-2" IsHitTestVisible="False" />
+                <Border x:Name="WallpaperVeil" Grid.RowSpan="3" Background="#A6F6F8FB" Visibility="Collapsed" Panel.ZIndex="-1" IsHitTestVisible="False" />
 
                 <Grid Grid.Row="0">
                     <StackPanel>
@@ -125,6 +126,9 @@
                             </Button>
                             <Button Grid.Row="2" Grid.Column="1" Style="{StaticResource CardButtonStyle}" Tag="install" Click="Module_Click">
                                 <StackPanel><TextBlock Text="{DynamicResource CardInstallTitle}" FontSize="14" FontWeight="SemiBold" /><TextBlock Text="{DynamicResource CardInstallDesc}" FontSize="10" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" /></StackPanel>
+                            </Button>
+                            <Button Grid.Row="2" Grid.Column="2" Style="{StaticResource CardButtonStyle}" Tag="hud" Click="Module_Click">
+                                <StackPanel><TextBlock Text="{DynamicResource CardHudTitle}" FontSize="14" FontWeight="SemiBold" /><TextBlock Text="{DynamicResource CardHudDesc}" FontSize="10" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" /></StackPanel>
                             </Button>
                         </Grid>
                     </StackPanel>

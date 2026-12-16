@@ -35,6 +35,7 @@ namespace WpfShell
                 case "log": title = T("日志分析", "Log Analysis"); description = T("查看日志，自动分析常见错误。", "Read logs and detect common errors."); return LogPage(controller, refresh);
                 case "repair": title = T("修复工具", "Repair Tools"); description = T("按需选择修复项；工作区和会话单独选择。", "Choose a repair item; pick its workspace and conversation separately."); return RepairPage(controller, refresh);
                 case "install": title = T("重装 DSH", "Reinstall DSH"); description = T("打开安装包覆盖安装，不自动卸载。", "Open the installer to reinstall without uninstalling."); return ReinstallPage(controller, refresh);
+                case "hud": title = T("悬浮窗 HUD", "Floating HUD"); description = T("打开悬浮窗，设置内容详细度、外观和快捷键。", "Open the HUD; adjust detail, appearance and hotkeys."); return HudPage.Create(controller, refresh);
                 case "about": title = T("关于", "About"); description = T("便携版说明、路径与许可。", "Portable notes, paths and licenses."); return AboutPage();
                 default: title = T("工具箱", "Toolbox"); description = ""; return new StackPanel();
             }
