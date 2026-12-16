@@ -68,7 +68,7 @@
         </Border>
 
         <Grid Grid.Column="1">
-            <Grid x:Name="HomeView" Margin="24,16,24,16">
+            <Grid x:Name="HomeView" Margin="24,16,24,16" Background="Transparent">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
