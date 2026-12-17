@@ -1,5 +1,29 @@
 # 更新日志 / Changelog
 
+## [1.3.1-beta10] - 2026-12-17
+
+修复授权 Toast 不显示：文本行数超过 Toast 上限。
+
+### 中文
+
+**修复**
+- beta9 的 `notify.log` 定位：`ShowApproval` 抛出 `We have reached max lines allowed (4) per toast` —— 授权 Toast 用了 4 条 `AddText`（标题、工具名、原因、倒计时），异常被吞，Toast 没发出去，12 秒后 delegated
+- 把授权 Toast 的文本合并成 2 行：`需要授权：<工具>`，第二行 `原因 · N 秒内未处理将交回 DSH 窗口`
+- 保留 `notify.log` / `bridge.log` 诊断日志
+
+**说明**
+- 工具箱与桥接插件版本一致：`1.3.1-beta10`（桥接插件无接口变化）
+
+### English
+
+**Fixed**
+- `notify.log` showed `ShowApproval` throwing `We have reached max lines allowed (4) per toast`; the approval toast used 4 AddText lines, the exception was swallowed and no toast appeared
+- Merged the approval toast text into 2 lines (`需要授权：<tool>` and `reason · countdown`)
+- Kept the notify.log / bridge.log diagnostics
+
+**Notes**
+- `1.3.1-beta10`
+
 ## [1.3.1-beta9] - 2026-12-17
 
 授权 Toast 没显示 —— 加诊断日志定位。

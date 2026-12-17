@@ -132,16 +132,20 @@ namespace WpfShell
                 ToastContentBuilder builder = new ToastContentBuilder();
                 builder.AddArgument("action", "open");
                 builder.AddArgument("id", approvalId ?? "");
-                builder.AddText("需要授权");
-                builder.AddText(string.IsNullOrEmpty(toolName) ? "操作" : toolName);
+                string tool = string.IsNullOrEmpty(toolName) ? "操作" : toolName;
+                builder.AddText("需要授权：" + tool);
                 string detail = reason ?? "";
-                if (detail.Length > 160) detail = detail.Substring(0, 160) + "…";
-                if (detail.Length > 0) builder.AddText(detail);
+                if (detail.Length > 120) detail = detail.Substring(0, 120) + "…";
+                string countdown = "";
                 if (expiresAt > 0)
                 {
                     double remain = (expiresAt - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) / 1000.0;
-                    if (remain > 0) builder.AddText(Math.Ceiling(remain).ToString("0") + " 秒内未处理将交回 DSH 窗口");
+                    if (remain > 0) countdown = Math.Ceiling(remain).ToString("0") + " 秒内未处理将交回 DSH 窗口";
                 }
+                string second = detail;
+                if (countdown.Length > 0) second = second.Length > 0 ? second + " · " + countdown : countdown;
+                // The toolkit allows only a small number of text lines per toast: keep it at two.
+                if (second.Length > 0) builder.AddText(second);
                 string id = approvalId ?? "";
                 builder.AddButton(new ToastButton().SetContent("允许").AddArgument("action", "allow").AddArgument("id", id));
                 builder.AddButton(new ToastButton().SetContent("拒绝").AddArgument("action", "deny").AddArgument("id", id));
