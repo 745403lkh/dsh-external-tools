@@ -1,5 +1,27 @@
 # 更新日志 / Changelog
 
+## [1.3.1-beta9] - 2026-12-17
+
+授权 Toast 没显示 —— 加诊断日志定位。
+
+### 中文
+
+**诊断**
+- 实测：桥接插件认领了 `approval` 事件，12 秒无应答后 `approval-ended`（delegated）交回 DSH —— 认领/轮询正常，问题在 HUD 收到事件后的 Toast 显示环节
+- HUD 写 `%LOCALAPPDATA%\dsh-toolbox\notify.log`：收到 approval 事件、notifyEnabled、ShowApproval 调用与异常、Toast 激活参数、初始化
+- 桥接插件写 `%LOCALAPPDATA%\dsh-toolbox\bridge.log`：approval 是否认领、clientAge、通知开关、租约超时/结果
+- 其他无变化
+
+**说明**
+- 工具箱与桥接插件版本一致：`1.3.1-beta9`；需要重启 DSH（桥接插件带日志）
+
+### English
+
+**Diagnostics**
+- Verified the bridge claims the approval event and delegates after 12 s — the gap is the HUD-side toast display
+- HUD writes `notify.log`; bridge writes `bridge.log` (claim decision, clientAge, lease outcome)
+- `1.3.1-beta9`; restart DSH so the bridge with logging is loaded
+
 ## [1.3.1-beta8] - 2026-12-16
 
 授权请求也改用 Windows 原生 Toast（带「允许 / 拒绝」按钮）。

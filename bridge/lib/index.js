@@ -20,14 +20,23 @@
 import http from 'node:http';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, rmSync, existsSync, readFileSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const name = 'dsh-toolbox-bridge';
 export const inject = ['sessionController'];
-export const VERSION = '1.3.1-beta8';
+export const VERSION = '1.3.1-beta9';
 
 const MAX_EVENTS = 400;
+
+// Diagnostics for approval claiming: %LOCALAPPDATA%\dsh-toolbox\bridge.log
+function dbgLog(line) {
+  try {
+    const dir = join(process.env.LOCALAPPDATA || join(os.homedir(), 'AppData', 'Local'), 'dsh-toolbox');
+    mkdirSync(dir, { recursive: true });
+    appendFileSync(join(dir, 'bridge.log'), new Date().toISOString() + ' ' + line + '\n');
+  } catch { }
+}
 const DEFAULT_LEASE_MS = 12000;
 /** A toolbox client that has not polled for this long no longer owns approvals. */
 const CLIENT_FRESH_MS = 15000;
@@ -161,15 +170,17 @@ export function apply(ctx, config = {}) {
     try {
       if (disposed) return await next();
       // No toolbox listening lately: the desktop prompt answers as before.
-      if (Date.now() - lastClientSeen > CLIENT_FRESH_MS) return await next();
-      if (config.notifyApprovals === false) return await next();
-      if (!notifyEnabled) return await next();
+      const clientAge = Date.now() - lastClientSeen;
+      if (clientAge > CLIENT_FRESH_MS) { dbgLog('approval delegated: client stale age=' + clientAge); return await next(); }
+      if (config.notifyApprovals === false) { dbgLog('approval delegated: notifyApprovals=false'); return await next(); }
+      if (!notifyEnabled) { dbgLog('approval delegated: notifications off'); return await next(); }
 
       const id = randomUUID();
       const sessionId = sessionIdOf(request?.agent) ?? null;
       const toolName = typeof request?.toolName === 'string' ? request.toolName : '';
       const reason = textOf(request);
       const signal = request?.signal;
+      dbgLog('approval claimed id=' + id + ' tool=' + toolName + ' clientAge=' + clientAge);
 
       const outcome = await new Promise((resolve) => {
         let settled = false;
@@ -180,9 +191,11 @@ export function apply(ctx, config = {}) {
           try { signal?.removeEventListener?.('abort', onAbort); } catch { }
           pending.delete(id);
           if (value === undefined) {
+            dbgLog('approval lease timeout -> delegated id=' + id);
             push({ type: 'approval-ended', approvalId: id, outcome: 'delegated' });
             Promise.resolve(next()).then(resolve, () => resolve('rejected'));
           } else {
+            dbgLog('approval finished id=' + id + ' outcome=' + value);
             push({ type: 'approval-ended', approvalId: id, outcome: value });
             resolve(value);
           }

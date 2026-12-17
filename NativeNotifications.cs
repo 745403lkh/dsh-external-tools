@@ -13,6 +13,18 @@ namespace WpfShell
     {
         private static bool initialized;
 
+        /// <summary>Diagnostics for toast display: %LOCALAPPDATA%\dsh-toolbox\notify.log</summary>
+        public static void Log(string line)
+        {
+            try
+            {
+                string dir = BridgeClient.StateDirectory;
+                Directory.CreateDirectory(dir);
+                File.AppendAllText(Path.Combine(dir, "notify.log"), DateTime.Now.ToString("HH:mm:ss") + " " + line + "\n");
+            }
+            catch { }
+        }
+
         /// <summary>(approvalId, outcome) raised when the user clicks 允许 / 拒绝 on an approval toast.</summary>
         public static event Action<string, string> ApprovalChoice;
 
@@ -26,8 +38,9 @@ namespace WpfShell
                 {
                     try { OnToastActivated(args.Argument ?? ""); } catch { }
                 };
+                Log("toast: initialized (OnActivated hooked)");
             }
-            catch { }
+            catch (Exception error) { Log("toast init error: " + error.Message); }
         }
 
         private static string Decode(string value)
@@ -37,6 +50,7 @@ namespace WpfShell
 
         private static void OnToastActivated(string argument)
         {
+            Log("toast activated arg=" + argument);
             string action = "";
             string id = "";
             foreach (string part in argument.Split(new char[] { '&' }, StringSplitOptions.RemoveEmptyEntries))
@@ -87,6 +101,7 @@ namespace WpfShell
             try
             {
                 Initialize();
+                Log("toast Show: " + title);
                 ToastContentBuilder builder = new ToastContentBuilder();
                 builder.AddText(title);
                 if (!string.IsNullOrEmpty(message)) builder.AddText(message);
@@ -97,7 +112,7 @@ namespace WpfShell
                 }
                 builder.Show();
             }
-            catch { }
+            catch (Exception error) { Log("toast Show error: " + error.Message); }
         }
 
         private static string TagFor(string approvalId)
@@ -113,6 +128,7 @@ namespace WpfShell
             try
             {
                 Initialize();
+                Log("toast ShowApproval: " + approvalId + " tool=" + toolName);
                 ToastContentBuilder builder = new ToastContentBuilder();
                 builder.AddArgument("action", "open");
                 builder.AddArgument("id", approvalId ?? "");
@@ -141,7 +157,7 @@ namespace WpfShell
                     toast.Group = "approval";
                 });
             }
-            catch { }
+            catch (Exception error) { Log("toast ShowApproval error: " + error.Message); }
         }
 
         /// <summary>Removes an approval toast from the screen / notification center.</summary>

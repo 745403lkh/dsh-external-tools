@@ -618,10 +618,12 @@ namespace WpfShell
                 }
                 else if (ev.Type == "approval")
                 {
+                    NativeNotifications.Log("hud: approval event " + ev.ApprovalId + " tool=" + ev.ToolName + " notifyEnabled=" + notifyEnabled);
                     if (notifyEnabled) ShowApprovalToast(ev);
                 }
                 else if (ev.Type == "approval-ended")
                 {
+                    NativeNotifications.Log("hud: approval-ended " + ev.ApprovalId + " outcome=" + ev.Outcome);
                     try { NativeNotifications.DismissApproval(ev.ApprovalId); } catch { }
                     if (pendingApprovalId == ev.ApprovalId) pendingApprovalId = null;
                     statusText.Text = ev.Outcome == "delegated" ? "已交回 DSH 窗口确认" : bridge.StatusNote;
@@ -643,6 +645,7 @@ namespace WpfShell
 
         private void OnApprovalChoice(string id, string outcome)
         {
+            NativeNotifications.Log("hud: ApprovalChoice " + id + " outcome=" + outcome);
             if (string.IsNullOrEmpty(id)) return;
             if (pendingApprovalId != null && id != pendingApprovalId) return;
             Dispatcher.BeginInvoke(new Action(async delegate
