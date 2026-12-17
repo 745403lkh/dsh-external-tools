@@ -16,17 +16,6 @@ Old packages removed from the workspace are listed below with their hashes, so a
 | 1.2.0-beta4 | `DSH工具箱-1.2.0-beta4.exe` | 147,340,904 | `9FD1A21FBC3344763DA037A3A830F7F27D9E21A37701F9FCE49398EE61FAFAC4` | 测试版，已由 1.2.0 取代并清理 |
 | 1.2.0-beta5 | `DSH工具箱-1.2.0-beta5.exe` | 147,340,904 | `69F8D260140DC6180D4D96625FA8B915FD73D8D66C455767B54F7CC0741969C3` | 测试版，已由 1.2.0 取代并清理 |
 | 1.2.0 | `dsh-external-tools-1.2.0.exe` | 147,340,892 | `BD6A4C2D3A0023B1D4B0DB60C828FBD5FA956B4AB9A74A0D047330C8500DE901` | 保留在 `releases/1.2.0/`，已发布到 GitHub（`v1.2.0`） |
-| 1.3.0-beta1 | `dsh-toolbox-1.3.0-beta1.exe` | 147,369,576 | `6312AA4214570A7233F958C6036F0A5DE565CE05D4A15E806BCE2D0D30AC173D` | 保留在 `releases/1.3.0-beta1/`（在测，含桥接插件 `bridge/`） |
-| 1.3.0-beta2 | `dsh-toolbox-1.3.0-beta2.exe` | 147,373,672 | `5880A85EFD75F5DA5FE6D4B3D5870172D5B2110318B784F9FA66DFDB977B07BE` | 保留在 `releases/1.3.0-beta2/`（在测，修 BOM 安装问题） |
-| 1.3.0-beta3 | `dsh-toolbox-1.3.0-beta3.exe` | 147,381,864 | `F5240540157B2E9B60ABB5D40586413E509A6ED79C463AB62E187DA36FA38E9F` | 保留在 `releases/1.3.0-beta3/`（在测，会话切换/状态胶囊/通知开关） |
-| 1.3.0-beta4 | `dsh-toolbox-1.3.0-beta4.exe` | 147,381,864 | `C0979D6BDF2244F9D6EC8DB3A6700FCB26739EA7B2B661CD7E622E286C0E186D` | 保留在 `releases/1.3.0-beta4/`（在测，修 HUD 会话下拉配色） |
-| 1.3.0-beta5 | `dsh-toolbox-1.3.0-beta5.exe` | 147,385,960 | `E32F1887E3919E425B3E28ABAD04A85B824BE47C4C90EB820AC57D81F40F2A08` | 保留在 `releases/1.3.0-beta5/`（在测，设置界面/可调大小与透明度/复用会话选择器） |
-| 1.3.0-beta6 | `dsh-toolbox-1.3.0-beta6.exe` | 147,390,056 | `AD2A8557D5157F98476CDE8AC48545950FAD79E815B53D3AB4E8E5D83C0E3AB0` | 保留在 `releases/1.3.0-beta6/`（在测，思考过程/操作过程/窗口缩放） |
-| 1.3.0-beta7 | `dsh-toolbox-1.3.0-beta7.exe` | 147,390,056 | `08B5E5BEADB4E3E88474420F78DB42DBD7F54EA7419DF193ACBC08D15A3B9EA7` | 保留在 `releases/1.3.0-beta7/`（在测，设置窗口精简/悬浮窗单实例） |
-| 1.3.0-beta8 | `dsh-toolbox-1.3.0-beta8.exe` | 147,390,056 | `39D2D2F4FFFD0B2EBC10500BD747555F9763DB758AA32F0C96B9C00C18C898AD` | 保留在 `releases/1.3.0-beta8/`（在测，悬浮窗内容详细度） |
-| 1.3.0-beta9 | `dsh-toolbox-1.3.0-beta9.exe` | 147,398,248 | `19911C1D1A73EFA7920CC254E74283A61F1F20CE983FFAB867B97DD5B87C72A4` | 保留在 `releases/1.3.0-beta9/`（在测，全屏按钮/可调快捷键） |
-| 1.3.0-beta10 | `dsh-toolbox-1.3.0-beta10.exe` | 147,402,346 | `600E8E6F69AE8550142280501E96A92A90C7CFB0B1A89F8E5D7670B188C29A85` | 保留在 `releases/1.3.0-beta10/`（在测，字体颜色/背景颜色/文字深浅） |
-| 1.3.0-beta11 | `dsh-toolbox-1.3.0-beta11.exe` | 147,406,442 | `97F0E93F22E3DA6809E5A680FF33D50B4484FCD79C2244ECE199EA92E5A5A03B` | 保留在 `releases/1.3.0-beta11/`（在测，通知修复+美化/固定文字自适应/透明背景/带名字色板） |
 | 1.3.0 | `dsh-toolbox-1.3.0.exe` | 147,410,524 | `C396D11504E6BD75D8177DB0A2F230041401FBE861499A5D2D636219D138AAD9` | 保留在 `releases/1.3.0/`（正式版，含 `dsh-toolbox-bridge-1.3.0.tgz`） |
 | 1.3.1-beta1 | `dsh-toolbox-1.3.1-beta1.exe` | 147,414,632 | `CCF5BA69CEA3D26589DB79256239767716C799ECF203FD2040405043945FD497` | 保留在 `releases/1.3.1-beta1/`（在测，悬浮窗搬进工具区/拖图壁纸彩蛋） |
 | 1.3.1-beta2 | `dsh-toolbox-1.3.1-beta2.exe` | 147,414,632 | `19DEF9984DEEC870E987122414048431F0F63FE469449D6AD0310E67667C3ABF` | 保留在 `releases/1.3.1-beta2/`（在测，语言与关于收进设置） |
