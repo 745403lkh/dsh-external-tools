@@ -129,9 +129,22 @@
                             <Button Grid.Row="2" Grid.Column="1" Style="{StaticResource CardButtonStyle}" Tag="install" Click="Module_Click">
                                 <StackPanel><TextBlock Text="{DynamicResource CardInstallTitle}" FontSize="14" FontWeight="SemiBold" /><TextBlock Text="{DynamicResource CardInstallDesc}" FontSize="10" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" /></StackPanel>
                             </Button>
-                            <Button Grid.Row="2" Grid.Column="2" Style="{StaticResource CardButtonStyle}" Tag="hud" Click="Module_Click">
-                                <StackPanel><TextBlock Text="{DynamicResource CardHudTitle}" FontSize="14" FontWeight="SemiBold" /><TextBlock Text="{DynamicResource CardHudDesc}" FontSize="10" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" /></StackPanel>
-                            </Button>
+                            <Grid Grid.Row="2" Grid.Column="2" Margin="0,0,8,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Button Grid.Column="0" Style="{StaticResource CardButtonStyle}" Margin="0" Click="HudCard_Click" ToolTip="打开悬浮窗" AutomationProperties.Name="打开悬浮窗">
+                                    <StackPanel><TextBlock Text="{DynamicResource CardHudTitle}" FontSize="14" FontWeight="SemiBold" /><TextBlock Text="{DynamicResource CardHudDesc}" FontSize="10" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" /></StackPanel>
+                                </Button>
+                                <Button Grid.Column="1" Style="{StaticResource CardButtonStyle}" Margin="4,0,0,0" Width="46" Padding="0" Tag="hud" Click="Module_Click"
+                                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip="悬浮窗设置" AutomationProperties.Name="悬浮窗设置">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <TextBlock Text="⚙" FontSize="19" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" />
+                                        <TextBlock Text="{DynamicResource SettingsLabel}" FontSize="9" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" Margin="0,3,0,0" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
                         </Grid>
                     </StackPanel>
             </Grid>

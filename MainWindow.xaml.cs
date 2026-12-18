@@ -163,6 +163,12 @@ namespace WpfShell
             if (!string.IsNullOrEmpty(id)) OpenModule(id);
         }
 
+        /// <summary>The left part of the HUD card opens the HUD directly (the gear opens its settings page).</summary>
+        private async void HudCard_Click(object sender, RoutedEventArgs e)
+        {
+            await HudLauncher.TryOpenAsync(this, HudLauncher.ProfileOf(controller));
+        }
+
         private void Link_RequestNavigate(object sender, System.Windows.Navigation.RequestNavigateEventArgs e)
         {
             try

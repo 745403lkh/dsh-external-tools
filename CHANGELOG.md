@@ -1,5 +1,37 @@
 # 更新日志 / Changelog
 
+## [1.3.1-beta12] - 2026-12-18
+
+桥接连接提升到应用级（悬浮窗关了也能通知/授权）；悬浮窗卡片拆成「打开悬浮窗」+「设置」。
+
+### 中文
+
+**改动**
+- 新增应用级 `BridgeService`：只要工具箱进程还在（主窗口开着或缩在托盘），就一直轮询桥接插件；不再依赖悬浮窗窗口存在
+  - 任务完成 Toast、授权 Toast（允许 / 拒绝）与 `/approval` 回传都由应用级处理；通知开关（`hud.json` 的 `Notify`）为关时不弹 Toast、不接管授权
+  - 悬浮窗只负责显示；关闭悬浮窗不会停掉桥接连接
+  - `HudPrefs` 一保存就同步通知开关到桥接插件
+- 总览的「悬浮窗 HUD」卡片拆成两块：
+  - **左区**（标题/说明）点击 → 直接打开悬浮窗（桥接未运行时照旧提示）
+  - **右区**（齿轮 + 设置）→ 打开悬浮窗设置页
+- 左侧导航「悬浮窗 HUD」仍进入设置页
+
+**说明**
+- 工具箱与桥接插件版本一致：`1.3.1-beta12`（桥接插件无接口变化）
+
+### English
+
+**Changed**
+- New app-level `BridgeService`: polls the bridge whenever the toolbox process runs (window open or in the tray), independent of the HUD window
+  - Completion toasts and approval toasts + `/approval` replies are handled app-wide; the notifications switch in `hud.json` still gates them
+  - Closing the HUD no longer stops the bridge connection; HUD is display-only for these events
+  - Saving `HudPrefs` syncs the notifications switch to the bridge
+- The overview "悬浮窗 HUD" card is split: left area opens the HUD directly, the right gear/设置 button opens the HUD settings page
+- The sidebar "悬浮窗 HUD" nav still opens the settings page
+
+**Notes**
+- `1.3.1-beta12`
+
 ## [1.3.1-beta11] - 2026-12-18
 
 修复点了 Toast 的「允许 / 拒绝」没有回传结果。

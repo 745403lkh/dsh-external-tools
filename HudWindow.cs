@@ -34,7 +34,7 @@ namespace WpfShell
         private const int WS_EX_TRANSPARENT = 0x20;
         private const int HotkeyBase = 0x4A31;
 
-        private readonly BridgeClient bridge = new BridgeClient();
+        private readonly BridgeClient bridge = BridgeService.Client;
         private readonly SolidColorBrush shellBrush = new SolidColorBrush(Color.FromArgb(224, 17, 24, 39));
         private readonly TextBlock statusText;
         private readonly TextBlock conversationText;
@@ -44,7 +44,6 @@ namespace WpfShell
         private List<HudSessionItem> sessionItems = new List<HudSessionItem>();
         private readonly List<Entry> entries = new List<Entry>();
         private System.Windows.Forms.NotifyIcon tray;
-        private string pendingApprovalId;
         private string currentSessionId;
         private bool clickThrough;
         private bool notifyEnabled = true;
@@ -235,9 +234,7 @@ namespace WpfShell
             LoadSessions();
 
             bridge.EventReceived += OnBridgeEventThread;
-            bridge.ConnectionChanged += delegate { Dispatcher.BeginInvoke(new Action(UpdateStatus)); };
-            bridge.Start();
-            NativeNotifications.ApprovalChoice += OnApprovalChoice;
+            bridge.ConnectionChanged += OnBridgeConnectionChanged;
 
             // The main window owns the single app tray icon; a standalone --hud run keeps its own.
             if (!(Application.Current != null && Application.Current.MainWindow is MainWindow)) SetupTray();
@@ -297,6 +294,11 @@ namespace WpfShell
             };
             button.Click += delegate { click(); };
             return button;
+        }
+
+        private void OnBridgeConnectionChanged()
+        {
+            try { Dispatcher.BeginInvoke(new Action(UpdateStatus)); } catch { }
         }
 
         private void ApplyOpacity()
@@ -608,7 +610,6 @@ namespace WpfShell
                         if (reason == "completed")
                         {
                             statusText.Text = "任务完成 · " + bridge.StatusNote;
-                            if (notifyEnabled) NativeNotifications.Show("任务完成", "DSH 已处理完这一轮，点击回到 DSH。");
                         }
                         else
                         {
@@ -619,13 +620,11 @@ namespace WpfShell
                 else if (ev.Type == "approval")
                 {
                     NativeNotifications.Log("hud: approval event " + ev.ApprovalId + " tool=" + ev.ToolName + " notifyEnabled=" + notifyEnabled);
-                    if (notifyEnabled) ShowApprovalToast(ev);
+                    statusText.Text = "需要授权：" + (string.IsNullOrEmpty(ev.ToolName) ? "操作" : ev.ToolName) + "（见系统通知）";
                 }
                 else if (ev.Type == "approval-ended")
                 {
                     NativeNotifications.Log("hud: approval-ended " + ev.ApprovalId + " outcome=" + ev.Outcome);
-                    try { NativeNotifications.DismissApproval(ev.ApprovalId); } catch { }
-                    if (pendingApprovalId == ev.ApprovalId) pendingApprovalId = null;
                     statusText.Text = ev.Outcome == "delegated" ? "已交回 DSH 窗口确认" : bridge.StatusNote;
                 }
                 else if (ev.Type == "bridge-error")
@@ -634,30 +633,6 @@ namespace WpfShell
                 }
             }
             catch { }
-        }
-
-        private void ShowApprovalToast(BridgeEvent ev)
-        {
-            pendingApprovalId = ev.ApprovalId;
-            NativeNotifications.ShowApproval(ev.ApprovalId, ev.ToolName, ev.Reason, ev.ExpiresAt);
-            statusText.Text = "需要授权：" + (string.IsNullOrEmpty(ev.ToolName) ? "操作" : ev.ToolName) + "（见系统通知）";
-        }
-
-        private void OnApprovalChoice(string id, string outcome)
-        {
-            NativeNotifications.Log("hud: ApprovalChoice " + id + " outcome=" + outcome);
-            if (string.IsNullOrEmpty(id)) return;
-            if (pendingApprovalId != null && id != pendingApprovalId) return;
-            Dispatcher.BeginInvoke(new Action(async delegate
-            {
-                try
-                {
-                    string error = await bridge.RespondApprovalAsync(id, outcome);
-                    if (error != null) statusText.Text = "授权回传失败：" + error;
-                    else statusText.Text = (outcome == "allowed-once" ? "已允许 · " : "已拒绝 · ") + bridge.StatusNote;
-                }
-                catch { }
-            }));
         }
 
         private void AddEntry(string role, string text, bool done)
@@ -1032,8 +1007,8 @@ namespace WpfShell
             }
             catch { }
             try { if (tray != null) { tray.Visible = false; tray.Dispose(); } } catch { }
-            try { NativeNotifications.ApprovalChoice -= OnApprovalChoice; } catch { }
-            try { bridge.Dispose(); } catch { }
+            try { bridge.EventReceived -= OnBridgeEventThread; } catch { }
+            try { bridge.ConnectionChanged -= OnBridgeConnectionChanged; } catch { }
         }
     }
 }

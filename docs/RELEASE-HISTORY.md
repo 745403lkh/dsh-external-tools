@@ -28,6 +28,7 @@ Old packages removed from the workspace are listed below with their hashes, so a
 | 1.3.1-beta9 | `dsh-toolbox-1.3.1-beta9.exe` | 172,798,771 | `E3D27572B63E9E2C7FB1BAAF3F15457128B6D9DDFFBF8D5878D4EAF9280E7165` | 保留在 `releases/1.3.1-beta9/`（在测，授权 Toast 诊断日志） |
 | 1.3.1-beta10 | `dsh-toolbox-1.3.1-beta10.exe` | 172,798,773 | `F8C5421E09547FAAD64E39B8D7B7F7FBD696E2332A29588D1A55666EE93C85C9` | 保留在 `releases/1.3.1-beta10/`（在测，修授权 Toast 行数超限） |
 | 1.3.1-beta11 | `dsh-toolbox-1.3.1-beta11.exe` | 172,798,773 | `28E80C7F7BD2E99CED87AEC696317BB765129269A6DBE7631D00383163C91899` | 保留在 `releases/1.3.1-beta11/`（在测，修 Toast 按钮激活参数分号分隔解析） |
+| 1.3.1-beta12 | `dsh-toolbox-1.3.1-beta12.exe` | 172,802,869 | `24E3D4D5A66CC37E7F2B61180A3862A7C35D0B855AD03705D671540903A421A8` | 保留在 `releases/1.3.1-beta12/`（在测，应用级桥接/关掉悬浮窗也能通知、HUD 卡片拆分） |
 
 约定 / Rules：
 
