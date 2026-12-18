@@ -53,7 +53,8 @@ namespace WpfShell
             Log("toast activated arg=" + argument);
             string action = "";
             string id = "";
-            foreach (string part in argument.Split(new char[] { '&' }, StringSplitOptions.RemoveEmptyEntries))
+            // ToastArguments uses ';' between pairs (older builds used '&'): accept both.
+            foreach (string part in argument.Split(new char[] { '&', ';' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 int eq = part.IndexOf('=');
                 if (eq <= 0) continue;

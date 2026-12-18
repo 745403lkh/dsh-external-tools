@@ -1,13 +1,13 @@
 # dsh-toolbox：DSH 工具箱 / DSH Toolbox
 
-**当前版本：1.3.1 beta10（DSH 工具箱 + 悬浮窗 HUD）**
+**当前版本：1.3.1 beta11（DSH 工具箱 + 悬浮窗 HUD）**
 1.3.0 更名 **DSH 工具箱 / DSH Toolbox**，新增半透明置顶的悬浮窗 HUD 和桥接插件：实时显示当前会话的 assistant 文本流、一行输入直接发到 DSH、等待授权与任务完成时提示；1.2.0 的会话日志修复、从备份恢复、全量备份与 DSH 0.3.0 适配全部保留。
 
 DSH 的**独立急救/调试台**。单个便携 EXE，不加载 DSH、Node 或 Electron；DSH 崩溃、卡死、插件导致启动失败时，用它诊断配置和日志、进入安全模式、恢复备份、结束卡死进程、修依赖。
 
 **独立运行，不依赖 DSH 插件。** 双击即可运行，可独立分发。
 
-[下载最新版](https://github.com/745403lkh/dsh-toolbox/releases/latest) · [更新日志](CHANGELOG.md) · [1.3.1 beta10 发布说明](docs/RELEASE-1.3.1-beta10.md) · [English](#english) · [MIT](LICENSE)
+[下载最新版](https://github.com/745403lkh/dsh-toolbox/releases/latest) · [更新日志](CHANGELOG.md) · [1.3.1 beta11 发布说明](docs/RELEASE-1.3.1-beta11.md) · [English](#english) · [MIT](LICENSE)
 
 ## 悬浮窗 HUD（1.3.0）
 
@@ -22,10 +22,10 @@ DSH 操作电脑时，主窗口挡着目标软件、缩到最小心显示的文�
 - 总览页（空白处或卡片上）右键 →「选择壁纸图片…」设置主页壁纸，右键可「移除壁纸」
 - 右上角 × 最小化到托盘（后台继续接收通知）；左侧「设置」下面的「退出」才真正退出
 
-使用前需安装桥接插件（与工具箱版本号一致，同为 `1.3.1-beta10`）：
+使用前需安装桥接插件（与工具箱版本号一致，同为 `1.3.1-beta11`）：
 
 **方式一（推荐）**：在 DSH 的「插件 → 安装」里输入 `dsh-toolbox-bridge` 即可安装
-（npm 包 `dsh-toolbox-bridge@1.3.1-beta10`）。安装后重启 DSH。
+（npm 包 `dsh-toolbox-bridge@1.3.1-beta11`）。安装后重启 DSH。
 
 **方式二（离线）**：
 

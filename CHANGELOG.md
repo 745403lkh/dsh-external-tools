@@ -1,5 +1,27 @@
 # 更新日志 / Changelog
 
+## [1.3.1-beta11] - 2026-12-18
+
+修复点了 Toast 的「允许 / 拒绝」没有回传结果。
+
+### 中文
+
+**修复**
+- `notify.log` 显示 Toast 已显示、点击也已到达：`toast activated arg=action=allow;id=…` —— 但参数用**分号**分隔，旧解析只按 `&` 拆分，认不出 `allow`，于是当作普通点击只激活 DSH，没调 `/approval`，12 秒后 delegated
+- `OnToastActivated` 现在同时接受 `&` 和 `;` 分隔符；点击「允许 / 拒绝」会回传 `allowed-once` / `rejected`
+
+**说明**
+- 工具箱与桥接插件版本一致：`1.3.1-beta11`（桥接插件无接口变化）
+
+### English
+
+**Fixed**
+- `notify.log` showed the toast click arrived as `action=allow;id=…` — semicolon separated while the parser split only on `&`, so the allow was not recognised and `/approval` was never called
+- `OnToastActivated` now accepts both `&` and `;`; 允许 / 拒绝 map to allowed-once / rejected
+
+**Notes**
+- `1.3.1-beta11`
+
 ## [1.3.1-beta10] - 2026-12-17
 
 修复授权 Toast 不显示：文本行数超过 Toast 上限。
