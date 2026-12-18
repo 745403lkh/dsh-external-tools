@@ -500,6 +500,8 @@ namespace WpfShell
             string temporary = null;
             try
             {
+                using var guard = new FileStream(logPath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+                byte[] original = System.Security.Cryptography.SHA256.HashData(guard);
                 SessionLogData log = Load(logPath);
                 List<SessionIssue> issues = FindIssues(log.Events);
                 if (issues.Count == 0)
@@ -525,11 +527,19 @@ namespace WpfShell
                 if (createBackup)
                 {
                     string backup = logPath + ".bak-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
-                    File.Copy(logPath, backup, true);
+                    backup += "-" + Guid.NewGuid().ToString("N");
+                    File.Copy(logPath, backup, false);
                     result.BackupPath = backup;
                 }
 
-                File.Move(temporary, logPath, true);
+                if (original != null)
+                {
+                    using var current = new FileStream(logPath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+                    if (!original.SequenceEqual(System.Security.Cryptography.SHA256.HashData(current)))
+                        throw new IOException("会话已变化，请重新扫描。");
+                    File.Replace(temporary, logPath, null);
+                }
+                else File.Move(temporary, logPath);
                 temporary = null;
                 result.Success = true;
                 result.Repaired = issues.Count;
@@ -618,6 +628,9 @@ namespace WpfShell
                 if (!File.Exists(backupPath))
                     throw new FileNotFoundException("备份文件不存在：" + backupPath);
 
+                using var guard = File.Exists(logPath) ? new FileStream(logPath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete) : null;
+                byte[] original = guard == null ? null : System.Security.Cryptography.SHA256.HashData(guard);
+                using var backupGuard = File.OpenRead(backupPath);
                 SessionScanResult check = Scan(backupPath);
                 if (check.Error != null)
                     throw new InvalidDataException("这个备份本身无法解析：" + check.Error);
@@ -639,7 +652,14 @@ namespace WpfShell
                 temporary = Path.Combine(directory, ".session-restore-" + Guid.NewGuid().ToString("N") + ".tmp");
                 File.Copy(backupPath, temporary, true);
 
-                File.Move(temporary, logPath, true);
+                if (original != null)
+                {
+                    using var current = new FileStream(logPath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+                    if (!original.SequenceEqual(System.Security.Cryptography.SHA256.HashData(current)))
+                        throw new IOException("会话已变化，请重新扫描。");
+                    File.Replace(temporary, logPath, null);
+                }
+                else File.Move(temporary, logPath);
                 temporary = null;
                 result.Success = true;
                 result.RestoredFrom = backupPath;
@@ -876,6 +896,12 @@ namespace WpfShell
                              " 个事件的 seq 是 " + (firstActual < 0 ? "缺失" : firstActual.ToString()) + "）"
                 });
 
+            var positions = new Dictionary<int, int>();
+            for (int n = 1; n < events.Count; ++n)
+            {
+                int id = ReadInt(events[n], "seq");
+                if (!positions.TryAdd(id, n)) positions[id] = -1;
+            }
             int openTurn = 0;
             int openStep = 0;
             for (int i = 1; i < events.Count; i++)
@@ -907,26 +933,7 @@ namespace WpfShell
                     }
                 }
 
-                if (type == "session-log-deepseek/delivery-accepted" && data != null)
-                {
-                    int version = ReadInt(data, "sessionFormatVersion");
-                    if (version < 0) version = 0;
-                    if (version == 4)
-                    {
-                        int through = ReadInt(data, "throughSeq");
-                        if (through < 0 || through >= seq)
-                            issues.Add(new SessionIssue
-                            {
-                                Index = i,
-                                Seq = seq,
-                                Type = "delivery",
-                                Reason = "投递标记的 throughSeq 必须早于它自己（事件 seq " + seq + "，throughSeq " +
-                                         (through < 0 ? "缺失" : through.ToString()) + "）"
-                            });
-                    }
-                }
-
-                CollectReferenceIssues(evt, i, seq, issues);
+                CollectReferenceIssues(evt, i, seq, issues, positions);
                 UpdateState(evt, ref openTurn, ref openStep);
             }
             return issues;
@@ -936,7 +943,7 @@ namespace WpfShell
         /// Seq references stored inside event payloads must point at an earlier event.
         /// DSH validates them (compaction ranges, titles, command sources, headerSeq).
         /// </summary>
-        private static void CollectReferenceIssues(JsonObject evt, int index, int seq, List<SessionIssue> issues)
+        private static void CollectReferenceIssues(JsonObject evt, int index, int seq, List<SessionIssue> issues, Dictionary<int, int> positions)
         {
             JsonObject data = evt["data"] as JsonObject;
             if (data == null) return;
@@ -944,14 +951,15 @@ namespace WpfShell
             List<int> refs = ReadSeqReferences(evt, data);
             foreach (int reference in refs)
             {
-                if (reference < 0 || reference >= seq)
+                if (reference < 0 || !positions.TryGetValue(reference, out int pos) || pos < 1 || pos >= index)
                 {
                     issues.Add(new SessionIssue
                     {
                         Index = index,
                         Seq = seq,
                         Type = "reference",
-                        Reason = "事件引用了 " + (reference < 0 ? "无效" : reference.ToString()) + " 号事件，但它必须早于自己（" + seq + "）"
+                        Repairable = false,
+                        Reason = "事件引用了 " + (reference < 0 ? "无效" : reference.ToString()) + " 号事件，不能唯一定位到此前的事件（" + seq + "）"
                     });
                     return;
                 }
@@ -966,6 +974,10 @@ namespace WpfShell
             if (type == "session/title" || type == "session/title-llm-request")
                 AddSeqArray(refs, data["messageSeqs"]);
 
+            if (type == "developer/message" && data.ContainsKey("headerSeq"))
+                refs.Add(ReadInt(data, "headerSeq"));
+            if (type == "session-log-deepseek/delivery-accepted" && (ReadInt(data, "sessionFormatVersion") == 4 || data.ContainsKey("throughSeq")))
+                refs.Add(ReadInt(data, "throughSeq"));
             if (type == "command/done" && data.ContainsKey("sourceEventSeq"))
                 refs.Add(ReadInt(data, "sourceEventSeq"));
 
@@ -975,6 +987,7 @@ namespace WpfShell
                 JsonObject range = data["shadowedRange"] as JsonObject;
                 if (range != null)
                 {
+                    if (ReadInt(range, "end") < ReadInt(range, "start")) refs.Add(-1);
                     refs.Add(ReadInt(range, "start"));
                     refs.Add(ReadInt(range, "end"));
                 }
@@ -984,13 +997,14 @@ namespace WpfShell
 
         private static void AddSeqArray(List<int> refs, JsonNode node)
         {
+            if (node == null) return;
             JsonArray array = node as JsonArray;
-            if (array == null) return;
+            if (array == null) { refs.Add(-1); return; }
             foreach (JsonNode item in array)
             {
                 JsonValue value = item as JsonValue;
                 int number;
-                if (value != null && value.TryGetValue(out number)) refs.Add(number);
+                refs.Add(value != null && value.TryGetValue(out number) ? number : -1);
             }
         }
 
@@ -1042,9 +1056,8 @@ namespace WpfShell
         private static int MapReference(int reference, int own, Dictionary<int, int> oldToNew)
         {
             int mapped;
-            if (!oldToNew.TryGetValue(reference, out mapped)) mapped = reference;
-            if (mapped >= own) mapped = own - 1;
-            if (mapped < 0) mapped = 0;
+            if (!oldToNew.TryGetValue(reference, out mapped) || mapped < 0 || mapped >= own)
+                throw new InvalidDataException("无法安全映射引用: " + reference);
             return mapped;
         }
 
@@ -1058,8 +1071,6 @@ namespace WpfShell
                 if (old >= 0)
                 {
                     int mapped = MapReference(old, own, oldToNew);
-                    if (mapped >= own) mapped = own - 1;
-                    if (mapped < 0) mapped = 0;
                     if (mapped != old) data["throughSeq"] = mapped;
                 }
             }
@@ -1084,16 +1095,7 @@ namespace WpfShell
             if (type == "developer/message" && data.ContainsKey("headerSeq"))
             {
                 int old = ReadInt(data, "headerSeq");
-                int mapped = MapReference(old, own, oldToNew);
-                if (mapped >= own)
-                {
-                    // Without tool additions DSH requires the field to be absent.
-                    data.Remove("headerSeq");
-                }
-                else
-                {
-                    data["headerSeq"] = mapped;
-                }
+                data["headerSeq"] = MapReference(old, own, oldToNew);
             }
 
             if (type == "command/done" && data.ContainsKey("sourceEventSeq"))
@@ -1120,7 +1122,7 @@ namespace WpfShell
                 {
                     int start = MapReference(ReadInt(range, "start"), own, oldToNew);
                     int end = MapReference(ReadInt(range, "end"), own, oldToNew);
-                    if (end < start) end = start;
+                    if (end < start) throw new InvalidDataException("压缩范围顺序无效。");
                     range["start"] = start;
                     range["end"] = end;
                 }

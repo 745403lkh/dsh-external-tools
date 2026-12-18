@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -20,6 +19,7 @@ namespace WpfShell
         public MainWindow()
         {
             InitializeComponent();
+            ApplyTheme();
             MainForm.SuppressStartupDialogs = true;
             controller = new MainForm();
             ApplyWallpaper();
@@ -28,7 +28,6 @@ namespace WpfShell
 
             Loaded += delegate
             {
-                FitContent();
                 string start = "home";
                 foreach (string arg in Environment.GetCommandLineArgs())
                     if (arg.StartsWith("--page=", StringComparison.OrdinalIgnoreCase)) start = arg.Substring(7);
@@ -36,16 +35,24 @@ namespace WpfShell
                 else OpenModule(start);
                 StartBridgePill();
             };
-            SizeChanged += delegate { FitContent(); };
         }
 
-        private void FitContent()
+        private void ApplyTheme()
         {
-            double width = Math.Max(720, ActualWidth - 220 - 48);
-            HomeView.Width = width;
-            ModuleView.Width = width;
-            if (StatsGrid != null) StatsGrid.Width = width;
-            if (ToolsGrid != null) ToolsGrid.Width = width;
+            Resources[typeof(Button)] = FindResource("ActionStyle");
+            LightA.BeginAnimation(OpacityProperty, null);
+            LightB.BeginAnimation(OpacityProperty, null);
+            if (!Theme.Classic && SystemParameters.ClientAreaAnimation)
+            {
+                void Pulse(UIElement layer, double from, double to)
+                {
+                    layer.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(
+                        from, to, TimeSpan.FromSeconds(1.25)) {
+                        AutoReverse = true, RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever });
+                }
+                Pulse(LightA, .2, .5);
+                Pulse(LightB, .5, .2);
+            }
         }
 
         private string S(string key)
@@ -90,32 +97,15 @@ namespace WpfShell
         private void SetActive(string id)
         {
             activeId = id;
-            foreach (Button button in FindVisualChildren<Button>(this))
+            // Resolve navigation from the logical tree even before WPF creates the control templates.
+            foreach (UIElement child in Navigation.Children)
             {
-                if (button.Style != FindResource("NavButtonStyle")) continue;
-                bool active = id != null && id.Equals(button.Tag as string);
-                button.Background = active
-                    ? new SolidColorBrush(Color.FromRgb(234, 240, 255))
-                    : Brushes.Transparent;
-                foreach (TextBlock text in FindVisualChildren<TextBlock>(button))
-                {
-                    text.Foreground = active
-                        ? new SolidColorBrush(Color.FromRgb(37, 99, 235))
-                        : new SolidColorBrush(Color.FromRgb(17, 24, 39));
-                    text.FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
-                }
-            }
-        }
-
-        private static IEnumerable<T> FindVisualChildren<T>(DependencyObject parent) where T : DependencyObject
-        {
-            if (parent == null) yield break;
-            for (int index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
-            {
-                DependencyObject child = VisualTreeHelper.GetChild(parent, index);
-                T typed = child as T;
-                if (typed != null) yield return typed;
-                foreach (T nested in FindVisualChildren<T>(child)) yield return nested;
+                if (child is not Button button || button.Tag is not string page) continue;
+                bool active = page == id;
+                button.FontWeight = active ? FontWeights.Bold : FontWeights.Normal;
+                if (active) button.SetResourceReference(Control.BackgroundProperty, "SelectionBrush");
+                else button.ClearValue(Control.BackgroundProperty);
+                button.SetResourceReference(Control.ForegroundProperty, active ? "AccentInkBrush" : "InkBrush");
             }
         }
 
@@ -136,6 +126,7 @@ namespace WpfShell
                 string title;
                 string description;
                 PageHost.Content = PageFactory.Create(id, controller, delegate { OpenModule(id); }, out title, out description);
+                ModuleIcon.SetResourceReference(Image.SourceProperty, "TitleIcon." + id);
                 ModuleTitle.Text = title;
                 ModuleDescription.Text = description;
                 HomeView.Visibility = Visibility.Collapsed;
@@ -200,6 +191,12 @@ namespace WpfShell
                 settingsWindow = new SettingsWindow(
                     delegate { ReloadForLanguage(); },
                     delegate { OpenModule("about"); });
+                settingsWindow.ThemeChanged += delegate
+                {
+                    ApplyTheme();
+                    UpdateLayout();
+                    SetActive(activeId);
+                };
                 settingsWindow.Closed += delegate { settingsWindow = null; };
                 settingsWindow.Show();
             }
@@ -229,7 +226,7 @@ namespace WpfShell
                     BridgePill.Background = new SolidColorBrush(Color.FromRgb(230, 244, 234));
                     BridgePill.BorderBrush = new SolidColorBrush(Color.FromRgb(191, 227, 203));
                     BridgePillText.Foreground = new SolidColorBrush(Color.FromRgb(22, 101, 52));
-                    BridgePillText.Text = "桥接插件：运行中";
+                    BridgePillText.Text = L.IsEnglish ? "Bridge: online" : "桥接插件：运行中";
                 }
                 else if (state == BridgeState.Stopped)
                 {
@@ -237,7 +234,7 @@ namespace WpfShell
                     BridgePill.Background = new SolidColorBrush(Color.FromRgb(254, 226, 226));
                     BridgePill.BorderBrush = new SolidColorBrush(Color.FromRgb(254, 202, 202));
                     BridgePillText.Foreground = new SolidColorBrush(Color.FromRgb(153, 27, 27));
-                    BridgePillText.Text = "桥接插件：未运行";
+                    BridgePillText.Text = L.IsEnglish ? "Bridge: offline" : "桥接插件：未运行";
                 }
                 else
                 {
@@ -245,8 +242,9 @@ namespace WpfShell
                     BridgePill.Background = new SolidColorBrush(Color.FromRgb(243, 244, 246));
                     BridgePill.BorderBrush = new SolidColorBrush(Color.FromRgb(209, 213, 219));
                     BridgePillText.Foreground = new SolidColorBrush(Color.FromRgb(55, 65, 81));
-                    BridgePillText.Text = "桥接插件：未安装";
+                    BridgePillText.Text = L.IsEnglish ? "Bridge: not installed" : "桥接插件：未安装";
                 }
+                BridgeHint.Text = L.IsEnglish ? "Install dsh-toolbox-bridge in DSH" : "在 DSH 插件安装中搜索 dsh-toolbox-bridge";
                 BridgeHint.Visibility = state == BridgeState.NotInstalled ? Visibility.Visible : Visibility.Collapsed;
             }
             catch { }
@@ -257,7 +255,6 @@ namespace WpfShell
             string current = activeId;
             PageHost.Content = null;
             controller = new MainForm();
-            FitContent();
             if (string.IsNullOrEmpty(current) || current == "home")
             {
                 HomeView.Visibility = Visibility.Visible;
@@ -331,7 +328,7 @@ namespace WpfShell
             {
                 try
                 {
-                    foreach (string old in System.IO.Directory.GetFiles(WallpaperDirectory, "wallpaper.*")) System.IO.File.Delete(old);
+                    foreach (string ext in WallpaperExtensions) System.IO.File.Delete(System.IO.Path.Combine(WallpaperDirectory, "wallpaper" + ext));
                 }
                 catch { }
                 ApplyWallpaper();
@@ -359,8 +356,19 @@ namespace WpfShell
             {
                 string ext = System.IO.Path.GetExtension(file).ToLowerInvariant();
                 System.IO.Directory.CreateDirectory(WallpaperDirectory);
-                foreach (string old in System.IO.Directory.GetFiles(WallpaperDirectory, "wallpaper.*")) System.IO.File.Delete(old);
-                System.IO.File.Copy(file, System.IO.Path.Combine(WallpaperDirectory, "wallpaper" + ext), true);
+                if (Array.IndexOf(WallpaperExtensions, ext) < 0) throw new System.IO.InvalidDataException("不支持的图片类型。");
+                string target = System.IO.Path.Combine(WallpaperDirectory, "wallpaper" + ext);
+                string temp = target + "." + Guid.NewGuid().ToString("N");
+                try
+                {
+                    System.IO.File.Copy(file, temp);
+                    using (var input = System.IO.File.OpenRead(temp))
+                        BitmapDecoder.Create(input, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+                    System.IO.File.Move(temp, target, true);
+                }
+                finally { System.IO.File.Delete(temp); }
+                foreach (string other in WallpaperExtensions)
+                    if (other != ext) System.IO.File.Delete(System.IO.Path.Combine(WallpaperDirectory, "wallpaper" + other));
                 ApplyWallpaper();
             }
             catch (Exception error)

@@ -25,7 +25,7 @@ namespace WpfShell
             catch { }
         }
 
-        /// <summary>(approvalId, outcome) raised when the user clicks 允许 / 拒绝 on an approval toast.</summary>
+        /// <summary>(approvalId, outcome) raised when the user clicks 查看并确认 / 拒绝 on an approval toast.</summary>
         public static event Action<string, string> ApprovalChoice;
 
         public static void Initialize()
@@ -123,7 +123,7 @@ namespace WpfShell
             return tag;
         }
 
-        /// <summary>Shows the native approval toast with 允许 / 拒绝 buttons; sessionName is the conversation title when known.</summary>
+        /// <summary>Shows the native approval toast with 查看并确认 / 拒绝 buttons; sessionName is the conversation title when known.</summary>
         public static void ShowApproval(string approvalId, string toolName, string reason, long expiresAt, string sessionName = null)
         {
             try
@@ -151,7 +151,7 @@ namespace WpfShell
                 // The toolkit allows only a small number of text lines per toast: keep it at two.
                 if (second.Length > 0) builder.AddText(second);
                 string id = approvalId ?? "";
-                builder.AddButton(new ToastButton().SetContent("允许").AddArgument("action", "allow").AddArgument("id", id));
+                builder.AddButton(new ToastButton().SetContent("查看并确认").AddArgument("action", "allow").AddArgument("id", id));
                 builder.AddButton(new ToastButton().SetContent("拒绝").AddArgument("action", "deny").AddArgument("id", id));
                 string icon = IconPath();
                 if (!string.IsNullOrEmpty(icon))

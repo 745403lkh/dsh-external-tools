@@ -52,8 +52,8 @@ function Resolve-ProfileDir([string]$ProfileArg) {
     }
     return [System.IO.Path]::GetFullPath((Join-Path (Join-Path $homesir 'profiles') $ProfileArg))
   }
-  if ($env:DSH_PROFILE_sIR -and (Test-Path -LiteralPath (Join-Path $env:DSH_PROFILE_sIR 'package.json') -PathType Leaf)) {
-    return $env:DSH_PROFILE_sIR
+  if ($env:DSH_PROFILE_DIR) {
+    return [IO.Path]::GetFullPath($env:DSH_PROFILE_DIR)
   }
   $name = if ($env:DSH_PROFILE) { $env:DSH_PROFILE } else { 'desktop' }
   return [System.IO.Path]::GetFullPath((Join-Path (Join-Path $homesir 'profiles') $name))
@@ -128,29 +128,37 @@ function Backup-Manifest([string]$ProfileDir, [string]$ManifestPath) {
   $dir = Join-Path (Join-Path $ProfileDir '.dsh-external-tools') 'backups'
   New-Item -ItemType Directory -Force -Path $dir | Out-Null
   $stamp = (Get-Date).ToUniversalTime().ToString('yyyyMMdd-HHmmss')
-  $target = Join-Path $dir ("package.backup-{0}-{1}.json" -f $stamp, $PID)
-  Copy-Item -LiteralPath $ManifestPath -Destination $target -Force
-  $files = @(Get-ChildItem -LiteralPath $dir -Filter 'package.backup-*.json' | Sort-Object Name)
-  if ($files.Count -gt $script:BackupKeep) {
-    $files | Select-Object -First ($files.Count - $script:BackupKeep) | Remove-Item -Force -ErrorAction SilentlyContinue
+  $target = Join-Path $dir ("package.backup-{0}-{1}.json" -f $stamp, [Guid]::NewGuid().ToString("N"))
+  [IO.File]::Copy($ManifestPath, $target, $false)
+  $files = @(Get-ChildItem -LiteralPath $dir -Filter 'package.backup-*.json' -File | Where-Object { $_.FullName -ne $target } | Sort-Object CreationTimeUtc)
+  if ($files.Count -ge $script:BackupKeep) {
+    $files | Select-Object -First ($files.Count + 1 - $script:BackupKeep) | Remove-Item -Force -ErrorAction SilentlyContinue
   }
   return $target
 }
 
 function Write-ProfileManifest([string]$ManifestPath, $doc) {
   $json = (ConvertTo-Json -InputObject $doc -Depth 100) + [Environment]::NewLine
-  $temporary = "$ManifestPath.dshx-$PID.tmp"
-  $utf8 = New-Object System.Text.UTF8Encoding -ArgumentList $false
-  [System.IO.File]::WriteAllText($temporary, $json, $utf8)
+  $temporary = "$ManifestPath.$([Guid]::NewGuid().ToString('N')).tmp"
+  $previous = "$temporary.previous"
   try {
-    if (Test-Path -LiteralPath $ManifestPath -PathType Leaf) {
-      [System.IO.File]::Replace($temporary, $ManifestPath, $null)
-    } else {
-      [System.IO.File]::Move($temporary, $ManifestPath)
+    [IO.File]::WriteAllText($temporary, $json, (New-Object System.Text.UTF8Encoding -ArgumentList $false))
+    $expected = ConvertTo-Json -InputObject @($doc.dsh.profile.bundles) -Compress
+    $candidate = [IO.File]::ReadAllText($temporary) | ConvertFrom-Json
+    if ($candidate.dsh.profile.bundles -isnot [array] -or
+        (ConvertTo-Json -InputObject $candidate.dsh.profile.bundles -Compress) -cne $expected) {
+      throw '临时配置校验失败'
     }
-  } catch {
-    [System.IO.File]::Copy($temporary, $ManifestPath, $true)
-    Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue
+    [IO.File]::Replace($temporary, $ManifestPath, $previous)
+    try {
+      if ([IO.File]::ReadAllText($ManifestPath) -cne $json) { throw '写入校验失败' }
+    } catch {
+      [IO.File]::Replace($previous, $ManifestPath, $temporary)
+      throw
+    }
+    [IO.File]::Delete($previous)
+  } finally {
+    [IO.File]::Delete($temporary)
   }
 }
 
@@ -187,7 +195,7 @@ function Add-OperationLog([string]$ProfileDir, [string]$Line) {
 function Show-Status([string]$ProfileArg, [string]$Bundle, [bool]$AsJson) {
   $profileDir = Resolve-ProfileDir $ProfileArg
   $manifest = Read-ProfileManifest $profileDir
-  $selected = Get-SelectedBundles $manifest.doc
+  $selected = @(Get-SelectedBundles $manifest.doc)
   $enabled = $selected -contains $Bundle
   $installed = Test-Installed $manifest.doc $profileDir $Bundle
   $protected = Test-Protected $Bundle
@@ -231,7 +239,7 @@ function Show-Status([string]$ProfileArg, [string]$Bundle, [bool]$AsJson) {
 function Show-List([string]$ProfileArg, [bool]$AsJson) {
   $profileDir = Resolve-ProfileDir $ProfileArg
   $manifest = Read-ProfileManifest $profileDir
-  $selected = Get-SelectedBundles $manifest.doc
+  $selected = @(Get-SelectedBundles $manifest.doc)
   $names = @($selected)
   $deps = $manifest.doc.dependencies
   if ($null -ne $deps) {
@@ -282,7 +290,7 @@ function Show-List([string]$ProfileArg, [bool]$AsJson) {
 function Set-PluginState([string]$ProfileArg, [string]$Bundle, [bool]$Enabled, [bool]$Force, [bool]$AsJson) {
   $profileDir = Resolve-ProfileDir $ProfileArg
   $manifest = Read-ProfileManifest $profileDir
-  $selected = Get-SelectedBundles $manifest.doc
+  $selected = @(Get-SelectedBundles $manifest.doc)
   $current = $selected -contains $Bundle
 
   if (-not $Enabled -and (Test-Protected $Bundle)) {
@@ -316,13 +324,16 @@ function Set-PluginState([string]$ProfileArg, [string]$Bundle, [bool]$Enabled, [
     Write-Host "[dshx] 警告：DSH 仍在运行；按 --force 继续写入。重启 DSH 后才会生效。" -ForegroundColor Yellow
   }
 
+  if ($manifest.doc.dsh.profile.bundles -isnot [array] -or $selected.Count -ne $manifest.doc.dsh.profile.bundles.Count) {
+    throw "无效的 dsh.profile.bundles 数组"
+  }
   $next = if ($Enabled) { @($selected + $Bundle) } else { @($selected | Where-Object { $_ -ne $Bundle }) }
   $backup = Backup-Manifest $profileDir $manifest.Path
   Set-SelectedBundles $manifest.doc $next
   Write-ProfileManifest $manifest.Path $manifest.doc
 
   $check = Read-ProfileManifest $profileDir
-  $checkSelected = Get-SelectedBundles $check.doc
+  $checkSelected = @(Get-SelectedBundles $check.doc)
   if (($checkSelected -contains $Bundle) -ne $Enabled) {
     Write-DshxError "写入后校验失败：$Bundle 的状态不是 $(if ($Enabled) { '启用' } else { '禁用' })。备份：$backup"
     return 1
@@ -460,10 +471,12 @@ for ($index = 0; $index -lt $rawArgs.Count; $index++) {
     $index++
     if ($index -ge $rawArgs.Count) { Write-DshxError '--profile 需要一个目录或 profile 名称'; exit 1 }
     $profileArg = [string]$rawArgs[$index]
+    if ([string]::IsNullOrWhiteSpace($profileArg) -or $profileArg.StartsWith('--')) { throw '无效的 --profile 参数' }
     continue
   }
   if ($value -like '--profile=*') {
     $profileArg = $value.Substring(10)
+    if ([string]::IsNullOrWhiteSpace($profileArg) -or $profileArg.StartsWith('--')) { throw '无效的 --profile 参数' }
     continue
   }
   if ($value -eq '--force' -or $value -eq '-Force' -or $value -eq '-f') { $force = $true; continue }

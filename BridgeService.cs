@@ -14,7 +14,8 @@ namespace WpfShell
     {
         private static BridgeClient client;
         private static bool started;
-        private static string pendingApprovalId;
+        private static readonly System.Collections.Generic.Dictionary<string, BridgeEvent> pending = new();
+        private static bool reviewing;
 
         public static BridgeClient Client
         {
@@ -89,7 +90,9 @@ namespace WpfShell
                 else if (ev.Type == "approval")
                 {
                     if (!notify) return;
-                    pendingApprovalId = ev.ApprovalId;
+                    if (string.IsNullOrWhiteSpace(ev.SessionId) || string.IsNullOrWhiteSpace(ev.Command) ||
+                        string.IsNullOrEmpty(ev.ApprovalId) || ev.ExpiresAt <= DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) return;
+                    pending[ev.ApprovalId] = ev;
                     string sessionId = ev.SessionId;
                     BridgeEvent captured = ev;
                     NativeNotifications.Log("app: approval toast " + ev.ApprovalId + " tool=" + ev.ToolName + " session=" + (sessionId ?? ""));
@@ -98,7 +101,7 @@ namespace WpfShell
                         string name = ResolveSessionName(sessionId);
                         RunOnUi(delegate
                         {
-                            if (pendingApprovalId != captured.ApprovalId) return;
+                            if (!pending.ContainsKey(captured.ApprovalId)) return;
                             NativeNotifications.ShowApproval(captured.ApprovalId, captured.ToolName, captured.Reason, captured.ExpiresAt, name);
                         });
                     });
@@ -106,7 +109,7 @@ namespace WpfShell
                 else if (ev.Type == "approval-ended")
                 {
                     NativeNotifications.DismissApproval(ev.ApprovalId);
-                    if (pendingApprovalId == ev.ApprovalId) pendingApprovalId = null;
+                    pending.Remove(ev.ApprovalId);
                 }
             }
             catch (Exception error) { NativeNotifications.Log("app: HandleEvent error " + error.Message); }
@@ -129,7 +132,8 @@ namespace WpfShell
         /// </summary>
         private static string ResolveSessionName(string sessionId)
         {
-            if (string.IsNullOrEmpty(sessionId)) return null;
+            if (string.IsNullOrEmpty(sessionId) || sessionId == "." || sessionId == ".." ||
+                sessionId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return null;
             try
             {
                 string root = Path.Combine(DshExternalTools.DshEnvironment.HomeDir, "sessions");
@@ -143,7 +147,7 @@ namespace WpfShell
                         string log = Path.Combine(workspace, name, "session.v4.jsonl.zstd");
                         if (!File.Exists(log)) continue;
                         string title = SessionRepairService.ReadTitle(log);
-                        if (!string.IsNullOrWhiteSpace(title)) return title.Trim();
+                        return Path.GetFileName(workspace) + " / " + (string.IsNullOrWhiteSpace(title) ? sessionId : title.Trim());
                     }
                 }
             }
@@ -151,11 +155,55 @@ namespace WpfShell
             return null;
         }
 
+        private static bool Confirm(BridgeEvent request, string source)
+        {
+            var dialog = new Window { Title = "确认一次授权", Width = 600, Height = 390,
+                WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            var body = new System.Windows.Controls.DockPanel { Margin = new Thickness(16) };
+            var allow = new System.Windows.Controls.Button { Content = "仅允许本次操作", Height = 36 };
+            allow.Click += delegate { dialog.DialogResult = true; };
+            System.Windows.Controls.DockPanel.SetDock(allow, System.Windows.Controls.Dock.Bottom);
+            body.Children.Add(allow);
+            body.Children.Add(new System.Windows.Controls.TextBox {
+                IsReadOnly = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto,
+                Text = "工作区 / 会话：" + source + "\n会话 ID：" + request.SessionId + "\n工具：" +
+                    request.ToolName + "\n完整操作：\n" + request.Command + "\n\n说明：" + request.Reason
+            });
+            dialog.Content = body;
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+            timer.Tick += delegate {
+                if (!pending.ContainsKey(request.ApprovalId) || !Client.Connected ||
+                    request.ExpiresAt <= DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) dialog.Close();
+            };
+            timer.Start();
+            try { return dialog.ShowDialog() == true; }
+            finally { timer.Stop(); }
+        }
+
         private static void OnApprovalChoice(string id, string outcome)
         {
             NativeNotifications.Log("app: ApprovalChoice " + id + " outcome=" + outcome);
             if (string.IsNullOrEmpty(id)) return;
-            if (pendingApprovalId != null && id != pendingApprovalId) return;
+            if (!Application.Current.Dispatcher.CheckAccess())
+            {
+                RunOnUi(() => OnApprovalChoice(id, outcome));
+                return;
+            }
+            if (!pending.TryGetValue(id, out var request) || !Client.Connected ||
+                request.ExpiresAt <= DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) return;
+            if (outcome == "allowed-once")
+            {
+                if (reviewing) return;
+                string source = ResolveSessionName(request.SessionId);
+                if (source == null) { HudLauncher.FocusDsh(); return; }
+                reviewing = true;
+                try
+                {
+                    if (!Confirm(request, source)) return;
+                }
+                finally { reviewing = false; }
+            }
+            if (!pending.Remove(id) || request.ExpiresAt <= DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) return;
             try
             {
                 var task = Client.RespondApprovalAsync(id, outcome);

@@ -37,7 +37,7 @@ $references = @(
 ) | ForEach-Object { '/reference:' + (Join-Path $framework $_) }
 
 $sources = @(Get-ChildItem -LiteralPath $here -Recurse -Filter '*.cs' -File | Sort-Object FullName | ForEach-Object {
-  '"{0}"' -f $_.FullName
+  '{0}' -f $_.FullName
 })
 
 $arguments = @(
@@ -46,9 +46,9 @@ $arguments = @(
   '/platform:anycpu',
   '/optimize+',
   '/codepage:65001',
-  ('/out:"{0}"' -f $output),
-  ('/win32icon:"{0}"' -f $icon),
-  ('/win32manifest:"{0}"' -f (Join-Path $here 'app.manifest'))
+  ('/out:{0}' -f $output),
+  ('/win32icon:{0}' -f $icon),
+  ('/win32manifest:{0}' -f (Join-Path $here 'app.manifest'))
 ) + $references + $sources
 
 & $csc $arguments

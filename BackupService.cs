@@ -58,6 +58,9 @@ namespace WpfShell
         public string RelativeTarget;
         public long Bytes;
         public int FileCount;
+        public Dictionary<string, string> Hashes;
+        [System.Text.Json.Serialization.JsonIgnore]
+        public List<string> PlannedFiles = new List<string>();
         public int SkippedCount;
         public bool Included = true;
         public string Note;
@@ -126,6 +129,35 @@ namespace WpfShell
         private readonly string profileDir;
         private readonly string dshHome;
         private readonly string backupRoot;
+        private bool catalogOnly;
+
+        private static string Full(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        private static bool Same(string a, string b) => string.Equals(Full(a), Full(b), StringComparison.OrdinalIgnoreCase);
+        private static bool ContainsPath(string root, string path)
+        {
+            string rel = Path.GetRelativePath(root, path);
+            return !Path.IsPathRooted(rel) && rel != ".." && !rel.StartsWith(".." + Path.DirectorySeparatorChar);
+        }
+
+        private static void CheckPath(string path)
+        {
+            for (string current = Full(path); current != null; current = Path.GetDirectoryName(current))
+            {
+                try
+                {
+                    if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                        throw new IOException("不允许链接或目录联接: " + current);
+                }
+                catch (FileNotFoundException) { }
+                catch (DirectoryNotFoundException) { }
+            }
+        }
+
+        private static string Hash(string file)
+        {
+            using var input = File.OpenRead(file);
+            return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(input));
+        }
 
         public static string DefaultBackupRoot
         {
@@ -208,9 +240,9 @@ namespace WpfShell
                 try
                 {
                     BackupManifest value = JsonSerializer.Deserialize<BackupManifest>(File.ReadAllText(manifest, Encoding.UTF8), JsonOptions);
-                    if (value != null)
+                    if (value != null && value.Items != null && value.Items.All(i => i != null) && !dir.EndsWith(".partial", StringComparison.OrdinalIgnoreCase) && Same(value.ProfileDir, profileDir))
                     {
-                        if (string.IsNullOrEmpty(value.BackupFolder)) value.BackupFolder = dir;
+                        value.BackupFolder = dir;
                         result.Add(value);
                     }
                 }
@@ -323,7 +355,8 @@ namespace WpfShell
                     AddDir(plan, "plugin-" + SafeId(name), name, "plugin-data", Path.Combine(dshHome, name), dshHome, name, options, token, progress);
                 }
             }
-            else if (options.IncludeWorkspaceIndex)
+            // The restore catalog also needs the standalone index from custom backups.
+            if (options.IncludeWorkspaceIndex && (!options.IncludePluginData || catalogOnly))
             {
                 AddFile(plan, "workspace-index", "workspace.json", "workspace-index", Path.Combine(dshHome, "storages", "workspace.json"), dshHome, Path.Combine("storages", "workspace.json"), options, token, progress);
             }
@@ -332,7 +365,7 @@ namespace WpfShell
             {
                 foreach (string source in ReadLinkedSources(plan.Warnings))
                 {
-                    if (!Directory.Exists(source)) { plan.Warnings.Add("linked source missing: " + source); continue; }
+                    if (!catalogOnly && !Directory.Exists(source)) { plan.Warnings.Add("linked source missing: " + source); continue; }
                     AddDir(plan, "linked-" + SafeId(Path.GetFileName(source)), Path.GetFileName(source), "linked-source", source, Path.GetDirectoryName(source), Path.GetFileName(source), options, token, progress, true);
                 }
             }
@@ -342,7 +375,7 @@ namespace WpfShell
                 foreach (string path in options.Workspaces)
                 {
                     token.ThrowIfCancellationRequested();
-                    if (!Directory.Exists(path)) { plan.Warnings.Add("workspace missing: " + path); continue; }
+                    if (!catalogOnly && !Directory.Exists(path)) { plan.Warnings.Add("workspace missing: " + path); continue; }
                     AddDir(plan, "workspace-" + SafeId(Path.GetFileName(path)), path, "workspace", path, Path.GetDirectoryName(path), Path.GetFileName(path), options, token, progress, true);
                 }
             }
@@ -368,6 +401,8 @@ namespace WpfShell
             }
 
             plan.Items = plan.Items.Where(delegate (BackupItem i) { return i.Included; }).ToList();
+            if (plan.Items.Select(i => i.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count() != plan.Items.Count)
+                throw new InvalidDataException("重复的备份 ID");
             plan.TotalBytes = plan.Items.Sum(delegate (BackupItem i) { return i.Bytes; });
             plan.FileCount = plan.Items.Sum(delegate (BackupItem i) { return i.FileCount; });
             return plan;
@@ -400,7 +435,9 @@ namespace WpfShell
 
         private void AddFile(BackupPlan plan, string id, string name, string category, string source, string targetRoot, string relativeTarget, BackupOptions options, CancellationToken token, IProgress<BackupProgress> progress)
         {
+            if (catalogOnly) { plan.Items.Add(new BackupItem { Id = id, Kind = "file", SourcePath = Full(source), Category = category }); return; }
             if (!File.Exists(source)) return;
+            CheckPath(source);
             token.ThrowIfCancellationRequested();
             FileInfo file = new FileInfo(source);
             plan.Items.Add(new BackupItem { Id = id, Name = name, Category = category, Kind = "file", SourcePath = source, TargetRoot = targetRoot, RelativeTarget = relativeTarget, Bytes = file.Length, FileCount = 1 });
@@ -409,13 +446,26 @@ namespace WpfShell
 
         private void AddDir(BackupPlan plan, string id, string name, string category, string source, string targetRoot, string relativeTarget, BackupOptions options, CancellationToken token, IProgress<BackupProgress> progress, bool allowWorkspaceSkip = false)
         {
+            source = Full(source);
+            if (allowWorkspaceSkip)
+            {
+                id += "-" + Guid.NewGuid().ToString("N");
+                targetRoot = Path.GetDirectoryName(source);
+                relativeTarget = Path.GetFileName(source);
+            }
+            if (catalogOnly) { plan.Items.Add(new BackupItem { Id = id, Kind = "dir", SourcePath = source, Category = category }); return; }
             if (!Directory.Exists(source)) return;
+            CheckPath(source);
+            CheckPath(backupRoot);
+            if (ContainsPath(source, backupRoot) || ContainsPath(backupRoot, source))
+                throw new IOException("备份目录与来源重叠: " + source);
             token.ThrowIfCancellationRequested();
             BackupItem item = new BackupItem { Id = id, Name = name, Category = category, Kind = "dir", SourcePath = source, TargetRoot = targetRoot, RelativeTarget = relativeTarget };
             long bytes = 0;
             int files = 0;
             foreach (string file in EnumerateFiles(source, source, options, category, allowWorkspaceSkip, token))
             {
+                item.PlannedFiles.Add(file);
                 bytes += new FileInfo(file).Length;
                 files++;
                 if (files % 200 == 0 && progress != null) progress.Report(new BackupProgress { Phase = "estimate", Current = name, BytesDone = bytes, BytesTotal = bytes, FilesDone = files, FilesTotal = files });
@@ -428,15 +478,15 @@ namespace WpfShell
         private IEnumerable<string> EnumerateFiles(string root, string current, BackupOptions options, string category, bool allowWorkspaceSkip, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
-            string[] entries;
-            try { entries = Directory.GetFileSystemEntries(current); } catch { yield break; }
+            string[] entries = Directory.GetFileSystemEntries(current);
             foreach (string entry in entries)
             {
                 token.ThrowIfCancellationRequested();
                 string relative = Path.GetRelativePath(root, entry).Replace('\\', '/');
                 if (ShouldSkip(relative, category, options, allowWorkspaceSkip)) continue;
-                FileAttributes attributes;
-                try { attributes = File.GetAttributes(entry); } catch { continue; }
+                FileAttributes attributes = File.GetAttributes(entry);
+                if ((attributes & FileAttributes.ReparsePoint) != 0 ||
+                    Path.GetFileName(entry).Equals(".credentials.yaml", StringComparison.OrdinalIgnoreCase)) continue;
                 if ((attributes & FileAttributes.Directory) != 0)
                 {
                     if ((attributes & FileAttributes.ReparsePoint) != 0) continue;
@@ -471,9 +521,10 @@ namespace WpfShell
         public BackupResult CreateBackup(BackupOptions options, CancellationToken token, IProgress<BackupProgress> progress)
         {
             BackupPlan plan = BuildPlan(options, token, progress);
+            CheckPath(BackupRoot);
             long free = GetFreeSpace(BackupRoot);
             if (free > 0 && plan.TotalBytes + 16L * 1024 * 1024 > free) throw new IOException("备份空间不足。需要 " + plan.TotalBytes + " 字节，可用 " + free + " 字节。");
-            string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N");
             string staging = Path.Combine(BackupRoot, stamp + ".partial");
             string final = Path.Combine(BackupRoot, stamp);
             Directory.CreateDirectory(staging);
@@ -489,23 +540,27 @@ namespace WpfShell
                     token.ThrowIfCancellationRequested();
                     string itemRoot = Path.Combine(staging, "items", item.Id, "files");
                     Directory.CreateDirectory(itemRoot);
-                    if (item.Kind == "file")
+                    item.Hashes = new Dictionary<string, string>();
+                    item.Bytes = 0;
+                    if (item.Kind == "file") item.PlannedFiles.Add(item.SourcePath);
+                    foreach (string file in item.PlannedFiles)
                     {
-                        string target = Path.Combine(itemRoot, Path.GetFileName(item.SourcePath));
-                        File.Copy(item.SourcePath, target, true);
-                        done += new FileInfo(item.SourcePath).Length;
+                        token.ThrowIfCancellationRequested();
+                        CheckPath(file);
+                        string rel = item.Kind == "file" ? Path.GetFileName(file) : Path.GetRelativePath(item.SourcePath, file);
+                        string target = Path.Combine(itemRoot, rel);
+                        Directory.CreateDirectory(Path.GetDirectoryName(target));
+                        File.Copy(file, target, false);
+                        item.Hashes.Add(rel, Hash(target));
+                        long bytes = new FileInfo(target).Length;
+                        item.Bytes += bytes;
+                        done += bytes;
                         doneFiles++;
+                        progress?.Report(new BackupProgress { Phase = "backup", Current = item.Name, BytesDone = done, BytesTotal = total, FilesDone = doneFiles, FilesTotal = totalFiles });
                     }
-                    else
-                    {
-                        CopyDirectory(item.SourcePath, itemRoot, item, options, token, delegate (long bytes)
-                        {
-                            done += bytes;
-                            doneFiles++;
-                            if (progress != null) progress.Report(new BackupProgress { Phase = "backup", Current = item.Name, BytesDone = done, BytesTotal = total, FilesDone = doneFiles, FilesTotal = totalFiles });
-                        }, warnings);
-                    }
+                    item.FileCount = item.Hashes.Count;
                 }
+                token.ThrowIfCancellationRequested();
                 BackupManifest manifest = new BackupManifest
                 {
                     CreatedAt = DateTime.Now.ToString("o"),
@@ -514,8 +569,9 @@ namespace WpfShell
                     Mode = options.Mode.ToString(),
                     ProfileDir = profileDir,
                     DshHome = dshHome,
-                    TotalBytes = plan.TotalBytes,
-                    FileCount = plan.FileCount,
+                    SchemaVersion = 2,
+                    TotalBytes = done,
+                    FileCount = doneFiles,
                     BackupFolder = Path.GetFileName(final),
                     Items = plan.Items,
                     Warnings = warnings
@@ -531,112 +587,139 @@ namespace WpfShell
             }
         }
 
-        private void CopyDirectory(string source, string destination, BackupItem item, BackupOptions options, CancellationToken token, Action<long> onFile, List<string> warnings)
+        private static IEnumerable<string> Inventory(string root, CancellationToken token)
         {
-            Directory.CreateDirectory(destination);
-            foreach (string entry in Directory.GetFileSystemEntries(source))
+            foreach (string entry in Directory.EnumerateFileSystemEntries(root))
             {
                 token.ThrowIfCancellationRequested();
-                string relative = Path.GetRelativePath(item.SourcePath, entry).Replace('\\', '/');
-                if (ShouldSkip(relative, item.Category, options, item.Category == "workspace" || item.Category == "linked-source")) continue;
-                FileAttributes attributes;
-                try { attributes = File.GetAttributes(entry); } catch { continue; }
-                string target = Path.Combine(destination, Path.GetFileName(entry));
-                if ((attributes & FileAttributes.Directory) != 0)
+                CheckPath(entry);
+                if (Directory.Exists(entry))
                 {
-                    if ((attributes & FileAttributes.ReparsePoint) != 0) { warnings.Add("skipped reparse point: " + entry); continue; }
-                    CopyDirectory(entry, target, item, options, token, onFile, warnings);
+                    foreach (string file in Inventory(entry, token)) yield return file;
                 }
-                else
+                else yield return entry;
+            }
+        }
+
+        private static void Install(string source, string target, string expected)
+        {
+            CheckPath(target);
+            Directory.CreateDirectory(Path.GetDirectoryName(target));
+            string temp = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.Copy(source, temp, false);
+                if (Hash(temp) != expected) throw new IOException("复制校验失败: " + source);
+                File.Move(temp, target, true);
+            }
+            finally { if (File.Exists(temp)) File.Delete(temp); }
+        }
+
+        public RestoreResult Restore(BackupManifest manifest, string backupPath, CancellationToken token, IProgress<BackupProgress> progress)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!Same(Path.GetDirectoryName(Full(backupPath)), BackupRoot) ||
+                !Same(manifest.ProfileDir, profileDir) || !Same(manifest.DshHome, dshHome) ||
+                (manifest.SchemaVersion != 1 && manifest.SchemaVersion != 2))
+                throw new InvalidDataException("备份来源或版本不匹配");
+            CheckPath(backupPath);
+            // Build the destination allowlist from this profile, including currently missing files.
+            var catalog = new FullBackupService(profileDir, dshHome, backupRoot) { catalogOnly = true };
+            var allowed = catalog.BuildPlan(new BackupOptions { Mode = BackupMode.Hamster }, token).Items;
+            string safety = Path.Combine(profileDir, ".dsh-external-tools", "restore-safety", Guid.NewGuid().ToString("N"));
+            CheckPath(safety);
+            var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var jobs = new Dictionary<string, (string source, string hash, string copy)>(StringComparer.OrdinalIgnoreCase);
+            foreach (var item in manifest.Items)
+            {
+                token.ThrowIfCancellationRequested();
+                if (string.IsNullOrEmpty(item.Id) || !ids.Add(item.Id) || item.Id != Path.GetFileName(item.Id) ||
+                    item.Id.EndsWith(".") || item.Id.EndsWith(" ") || item.Id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                    throw new InvalidDataException("备份 ID 重复或无效: " + item.Id);
+                var match = allowed.FirstOrDefault(x => x.Category == item.Category && x.Kind == item.Kind &&
+                    Same(x.SourcePath, item.SourcePath) && (x.Id == item.Id || x.Category == "workspace" || x.Category == "linked-source"));
+                if (match == null || !Same(match.SourcePath, Path.Combine(item.TargetRoot, item.RelativeTarget)))
+                    throw new InvalidDataException("当前配置未确认此还原路径: " + item.SourcePath);
+                string root = Path.Combine(backupPath, "items", item.Id, "files");
+                CheckPath(root);
+                if (ContainsPath(match.SourcePath, safety) || ContainsPath(match.SourcePath, BackupRoot) ||
+                    ContainsPath(BackupRoot, match.SourcePath) || ContainsPath(safety, match.SourcePath))
+                    throw new IOException("还原路径与备份重叠: " + match.SourcePath);
+                long bytes = 0;
+                int count = 0;
+                foreach (var file in Inventory(root, token))
+                {
+                    string rel = Path.GetRelativePath(root, file);
+                    if ((item.Kind == "file" && rel != Path.GetFileName(match.SourcePath)) ||
+                        Path.GetFileName(file).Equals(".credentials.yaml", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("意外的备份内容: " + rel);
+                    string target = item.Kind == "file" ? match.SourcePath : Path.Combine(match.SourcePath, rel);
+                    CheckPath(target);
+                    if (Same(target, Path.Combine(profileDir, "package.json")))
+                    {
+                        using var json = JsonDocument.Parse(File.ReadAllText(file));
+                        var bundles = json.RootElement.GetProperty("dsh").GetProperty("profile").GetProperty("bundles");
+                        if (bundles.ValueKind != JsonValueKind.Array ||
+                            bundles.EnumerateArray().Any(b => b.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(b.GetString())))
+                            throw new InvalidDataException("备份中的 profile 配置无效。");
+                    }
+                    string hash = Hash(file);
+                    if (manifest.SchemaVersion == 2 && (item.Hashes == null || !item.Hashes.TryGetValue(rel, out var saved) || hash != saved))
+                        throw new InvalidDataException("备份校验失败: " + file);
+                    if (jobs.TryGetValue(target, out var prior) && prior.hash != hash)
+                        throw new InvalidDataException("多份备份内容冲突: " + target);
+                    jobs[target] = (file, hash, Path.Combine(safety, item.Id, rel));
+                    bytes += new FileInfo(file).Length;
+                    count++;
+                }
+                if (count != item.FileCount || bytes != item.Bytes || (item.Kind == "file" && count != 1))
+                    throw new InvalidDataException("备份缺失或大小不符: " + item.Name);
+            }
+
+            Directory.CreateDirectory(safety);
+            var originals = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (target, job) in jobs)
+            {
+                token.ThrowIfCancellationRequested();
+                if (Directory.Exists(target)) throw new IOException("目标为目录: " + target);
+                if (!File.Exists(target)) continue;
+                string hash = Hash(target);
+                Install(target, job.copy, hash);
+                originals.Add(target, hash);
+            }
+            var written = new Stack<string>();
+            try
+            {
+                foreach (var (target, job) in jobs)
+                {
+                    token.ThrowIfCancellationRequested();
+                    CheckPath(target);
+                    if (originals.TryGetValue(target, out var hash) ? Hash(target) != hash : File.Exists(target))
+                        throw new IOException("目标在还原时发生变化: " + target);
+                    Install(job.source, target, job.hash);
+                    written.Push(target);
+                    progress?.Report(new BackupProgress { Phase = "restore", Current = target, FilesDone = written.Count, FilesTotal = jobs.Count });
+                }
+            }
+            catch (Exception error)
+            {
+                var failed = new List<string>();
+                foreach (var target in written)
                 {
                     try
                     {
-                        File.Copy(entry, target, true);
-                        File.SetLastWriteTimeUtc(target, File.GetLastWriteTimeUtc(entry));
-                        onFile(new FileInfo(entry).Length);
+                        CheckPath(target);
+                        if (Hash(target) != jobs[target].hash) throw new IOException("文件已变化");
+                        if (originals.TryGetValue(target, out var original)) Install(jobs[target].copy, target, original);
+                        else File.Delete(target);
                     }
-                    catch (Exception error) { warnings.Add("skipped " + entry + ": " + error.Message); }
+                    catch (Exception ex) { failed.Add(target + ": " + ex.Message); }
                 }
+                if (failed.Count == 0 && error is OperationCanceledException) throw;
+                throw new IOException(error.Message + "\n已写入 " + written.Count + "，回滚失败 " + failed.Count +
+                    "\n安全副本: " + safety + "\n" + string.Join("\n", failed), error);
             }
-        }
-
-        public static RestoreResult Restore(BackupManifest manifest, string backupPath, CancellationToken token, IProgress<BackupProgress> progress)
-        {
-            RestoreResult result = new RestoreResult();
-            string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
-            string safety = Path.Combine(manifest.ProfileDir, ".dsh-external-tools", "restore-safety", stamp);
-            Directory.CreateDirectory(safety);
-            result.SafetyPath = safety;
-            int done = 0;
-            foreach (BackupItem item in manifest.Items)
-            {
-                token.ThrowIfCancellationRequested();
-                string source = Path.Combine(backupPath, "items", item.Id, "files");
-                string target = Path.Combine(item.TargetRoot, item.RelativeTarget);
-                if (!Directory.Exists(source)) { result.Warnings.Add("missing in backup: " + item.Name); continue; }
-                try
-                {
-                    if (item.Kind == "file")
-                    {
-                        string sourceFile = Path.Combine(source, Path.GetFileName(item.SourcePath));
-                        if (File.Exists(sourceFile))
-                        {
-                            Directory.CreateDirectory(Path.GetDirectoryName(target));
-                            if (File.Exists(target)) CopySafety(target, safety, item);
-                            File.Copy(sourceFile, target, true);
-                            done++;
-                        }
-                    }
-                    else
-                    {
-                        if (Directory.Exists(target)) CopySafetyDir(target, Path.Combine(safety, item.Id), token);
-                        Directory.CreateDirectory(target);
-                        CopyRestore(source, target, token, delegate { done++; });
-                    }
-                }
-                catch (Exception error) { result.Warnings.Add(item.Name + ": " + error.Message); }
-            }
-            result.Files = done;
-            return result;
-        }
-
-        private static void CopySafety(string target, string safety, BackupItem item)
-        {
-            try
-            {
-                string path = Path.Combine(safety, item.Id, Path.GetFileName(target));
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                File.Copy(target, path, true);
-            }
-            catch { }
-        }
-
-        private static void CopySafetyDir(string target, string safety, CancellationToken token)
-        {
-            try
-            {
-                foreach (string file in Directory.EnumerateFiles(target, "*", SearchOption.AllDirectories))
-                {
-                    token.ThrowIfCancellationRequested();
-                    string relative = Path.GetRelativePath(target, file);
-                    string destination = Path.Combine(safety, relative);
-                    Directory.CreateDirectory(Path.GetDirectoryName(destination));
-                    File.Copy(file, destination, true);
-                }
-            }
-            catch { }
-        }
-
-        private static void CopyRestore(string source, string target, CancellationToken token, Action onFile)
-        {
-            Directory.CreateDirectory(target);
-            foreach (string entry in Directory.GetFileSystemEntries(source))
-            {
-                token.ThrowIfCancellationRequested();
-                string destination = Path.Combine(target, Path.GetFileName(entry));
-                if ((File.GetAttributes(entry) & FileAttributes.Directory) != 0) CopyRestore(entry, destination, token, onFile);
-                else { File.Copy(entry, destination, true); onFile(); }
-            }
+            return new RestoreResult { Files = written.Count, SafetyPath = safety };
         }
 
         private static long GetFreeSpace(string path)

@@ -10,44 +10,66 @@ namespace WpfShell
     /// <summary>Toolbox settings window: notification switch, language and the About entry.</summary>
     public class SettingsWindow : Window
     {
+        internal event Action ThemeChanged;
         private bool loading = true;
         private readonly CheckBox notifyBox;
         private readonly ComboBox languageBox;
 
         public SettingsWindow(Action onLanguageChanged = null, Action onAbout = null)
         {
-            Title = "DSH 工具箱 · 设置";
+            Title = (L.IsEnglish ? "DSH Toolbox · Settings" : "DSH 工具箱 · 设置");
             Width = 480;
-            Height = 420;
+            Height = 510;
             ResizeMode = ResizeMode.NoResize;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             ShowInTaskbar = false;
-            Background = new SolidColorBrush(Color.FromRgb(245, 246, 248));
+            Resources[typeof(Button)] = FindResource("ActionStyle");
+            SetResourceReference(BackgroundProperty, "PageBrush");
             FontFamily = new FontFamily("Microsoft YaHei UI, Segoe UI");
 
             HudPrefs prefs = HudPrefs.Load();
 
             StackPanel root = new StackPanel { Margin = new Thickness(22, 18, 22, 18) };
+            root.Children.Add(Theme.DialogTitle(L.IsEnglish ? "Settings" : "设置", "settings"));
             root.Children.Add(new TextBlock
             {
-                Text = "设置",
-                FontSize = 20,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = new SolidColorBrush(Color.FromRgb(17, 24, 39))
-            });
-            root.Children.Add(new TextBlock
-            {
-                Text = "修改后立即生效，保存在本机。悬浮窗的外观、快捷键在总览「悬浮窗 HUD」里设置。",
+                Text = (L.IsEnglish ? "Changes are saved locally. Adjust appearance and hotkeys on the Floating HUD page." : "修改后立即生效，保存在本机。悬浮窗的外观、快捷键在总览「悬浮窗 HUD」里设置。"),
                 FontSize = 11,
-                Foreground = new SolidColorBrush(Color.FromRgb(107, 114, 128)),
+                Foreground = new SolidColorBrush(Color.FromRgb(72, 101, 129)),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 4, 0, 16)
             });
 
-            root.Children.Add(Label("通知"));
+            root.Children.Add(Label(L.IsEnglish ? "Toolbox theme" : "工具箱主题"));
+            var themeBox = new ComboBox
+            {
+                Name = "ThemePicker",
+                Height = 30,
+                VerticalContentAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 0, 16),
+                ItemsSource = L.IsEnglish
+                    ? new[] { "Blue Archive", "Classic" }
+                    : new[] { "蔚蓝档案（BA）", "原版" },
+                SelectedIndex = Theme.Classic ? 1 : 0
+            };
+            themeBox.SelectionChanged += delegate
+            {
+                if (themeBox.SelectedIndex < 0) return;
+                Theme.Apply(themeBox.SelectedIndex == 1);
+                Resources[typeof(Button)] = FindResource("ActionStyle");
+                ThemeChanged?.Invoke();
+                try { Theme.Save(); }
+                catch (Exception error)
+                {
+                    MessageBox.Show(this, "无法保存主题偏好：" + error.Message);
+                }
+            };
+            root.Children.Add(themeBox);
+
+            root.Children.Add(Label((L.IsEnglish ? "Notifications" : "通知")));
             notifyBox = new CheckBox
             {
-                Content = "通知：等待授权 / 任务完成时提醒（Windows 系统通知）",
+                Content = (L.IsEnglish ? "Notify me about approvals and completed tasks" : "通知：等待授权 / 任务完成时提醒（Windows 系统通知）"),
                 IsChecked = prefs.Notify,
                 FontSize = 12,
                 Margin = new Thickness(0, 0, 0, 4)
@@ -57,14 +79,14 @@ namespace WpfShell
             root.Children.Add(notifyBox);
             root.Children.Add(new TextBlock
             {
-                Text = "关闭后桥接插件不再接管授权请求，DSH 桌面弹窗照常出现，也不弹任务完成通知。",
+                Text = (L.IsEnglish ? "When off, DSH handles approval prompts and task notifications are muted." : "关闭后桥接插件不再接管授权请求，DSH 桌面弹窗照常出现，也不弹任务完成通知。"),
                 FontSize = 11,
-                Foreground = new SolidColorBrush(Color.FromRgb(107, 114, 128)),
+                Foreground = new SolidColorBrush(Color.FromRgb(72, 101, 129)),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 16)
             });
 
-            root.Children.Add(Label("语言"));
+            root.Children.Add(Label((L.IsEnglish ? "Language" : "语言")));
             languageBox = new ComboBox
             {
                 Height = 30,
@@ -74,7 +96,7 @@ namespace WpfShell
                 VerticalContentAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 0, 16)
             };
-            languageBox.Items.Add("跟随系统");
+            languageBox.Items.Add((L.IsEnglish ? "System default" : "跟随系统"));
             languageBox.Items.Add("中文");
             languageBox.Items.Add("English");
             languageBox.SelectedIndex = L.Mode == L.LanguageMode.Chinese ? 1 : (L.Mode == L.LanguageMode.English ? 2 : 0);
@@ -89,11 +111,11 @@ namespace WpfShell
             };
             root.Children.Add(languageBox);
 
-            root.Children.Add(Label("关于"));
+            root.Children.Add(Label((L.IsEnglish ? "About" : "关于")));
             StackPanel aboutRow = new StackPanel { Orientation = Orientation.Horizontal };
             Button aboutButton = new Button
             {
-                Content = "关于 DSH 工具箱…",
+                Content = (L.IsEnglish ? "About DSH Toolbox…" : "关于 DSH 工具箱…"),
                 Height = 30,
                 MinWidth = 120,
                 Padding = new Thickness(14, 0, 14, 0),
@@ -108,15 +130,18 @@ namespace WpfShell
             aboutRow.Children.Add(aboutButton);
             aboutRow.Children.Add(new TextBlock
             {
-                Text = "版本 " + DshExternalTools.Program.DisplayVersion,
+                Text = (L.IsEnglish ? "Version " : "版本 ") + DshExternalTools.Program.DisplayVersion,
                 FontSize = 11,
-                Foreground = new SolidColorBrush(Color.FromRgb(107, 114, 128)),
+                Foreground = new SolidColorBrush(Color.FromRgb(72, 101, 129)),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(12, 0, 0, 0)
             });
             root.Children.Add(aboutRow);
 
-            Content = root;
+            var body = PageFactory.Card(root);
+            body.Padding = new Thickness(0);
+            body.Margin = new Thickness(12);
+            Content = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             loading = false;
         }
 

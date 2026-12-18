@@ -16,10 +16,10 @@ namespace WpfShell
 {
     internal static class PageFactory
     {
-        private static readonly Brush Ink = new SolidColorBrush(Color.FromRgb(17, 24, 39));
-        private static readonly Brush Muted = new SolidColorBrush(Color.FromRgb(107, 114, 128));
-        private static readonly Brush Line = new SolidColorBrush(Color.FromRgb(229, 231, 235));
-        private static readonly Brush Accent = new SolidColorBrush(Color.FromRgb(37, 99, 235));
+        private static Brush Ink => (Brush)Application.Current.FindResource("InkBrush");
+        private static Brush Muted => (Brush)Application.Current.FindResource("MutedBrush");
+        private static Brush Line => (Brush)Application.Current.FindResource("LineBrush");
+        private static Brush Accent => (Brush)Application.Current.FindResource("AccentInkBrush");
         private static readonly Brush Danger = new SolidColorBrush(Color.FromRgb(180, 35, 24));
         private static readonly Brush Success = new SolidColorBrush(Color.FromRgb(22, 128, 60));
 
@@ -45,26 +45,23 @@ namespace WpfShell
 
         private static TextBlock Heading(string text, double size = 16)
         {
-            return new TextBlock { Text = text, FontSize = size, FontWeight = FontWeights.SemiBold, Foreground = Ink, Margin = new Thickness(0, 0, 0, 8) };
+            var title = new TextBlock { Text = text, FontSize = size };
+            title.SetResourceReference(FrameworkElement.StyleProperty, "SectionHeading");
+            return title;
         }
 
         private static TextBlock Hint(string text)
         {
-            return new TextBlock { Text = text, FontSize = 11, Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) };
+            var hint = new TextBlock { Text = text, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) };
+            hint.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+            return hint;
         }
 
-        private static Border Card(UIElement child, double top = 0)
+        internal static Border Card(UIElement child, double top = 0)
         {
-            return new Border
-            {
-                Background = Brushes.White,
-                BorderBrush = Line,
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(10),
-                Padding = new Thickness(16),
-                Margin = new Thickness(0, top, 0, 10),
-                Child = child
-            };
+            var card = new Border { Margin = new Thickness(0, top, 0, 10), Child = child };
+            card.SetResourceReference(FrameworkElement.StyleProperty, "PanelCard");
+            return card;
         }
 
         private static Button Btn(string text, Action click, bool primary = false)
@@ -80,9 +77,9 @@ namespace WpfShell
             };
             if (primary)
             {
-                button.Background = Accent;
-                button.Foreground = Brushes.White;
-                button.BorderBrush = Accent;
+                button.SetResourceReference(Control.BackgroundProperty, "AccentBrush");
+                button.SetResourceReference(Control.ForegroundProperty, "PrimaryTextBrush");
+                button.SetResourceReference(Control.BorderBrushProperty, "AccentInkBrush");
             }
             button.Click += delegate { click(); };
             return button;
@@ -97,6 +94,7 @@ namespace WpfShell
         {
             public BundleInfo Bundle;
             public string Status { get { return Bundle.Enabled ? T("启用", "Enabled") : T("禁用", "Disabled"); } }
+            public string PackageName => Bundle.Name;
             public string Name { get { return string.IsNullOrEmpty(Bundle.DisplayName) ? Bundle.Name : Bundle.DisplayName; } }
             public string Version { get { return Bundle.Version ?? ""; } }
             public string Notes { get { return PluginNotes(Bundle); } }
@@ -116,7 +114,6 @@ namespace WpfShell
 
         private static FrameworkElement PluginPage(MainForm controller, Action refresh)
         {
-            StackPanel page = Page();
             controller.RefreshState();
             ProfileSnapshot snapshot = controller.Snapshot;
             List<PluginRow> all = new List<PluginRow>();
@@ -130,7 +127,14 @@ namespace WpfShell
             TextBlock summary = new TextBlock { Text = "", FontSize = 11, Foreground = Muted, Margin = new Thickness(0, 0, 0, 8) };
             WrapPanel actions = new WrapPanel { Orientation = Orientation.Horizontal };
             TextBox filter = new TextBox { Width = 220, Height = 30, Margin = new Thickness(0, 0, 8, 8), VerticalContentAlignment = VerticalAlignment.Center };
-            actions.Children.Add(filter);
+            var search = new Grid();
+            search.Children.Add(filter);
+            var placeholder = new TextBlock { Text = T("搜索插件、包名或备注", "Search plugins or notes"),
+                Foreground = Muted, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false,
+                Margin = new Thickness(9, 0, 12, 8) };
+            search.Children.Add(placeholder);
+            System.Windows.Automation.AutomationProperties.SetName(filter, placeholder.Text);
+            actions.Children.Add(search);
             actions.Children.Add(Btn(T("刷新", "Refresh"), delegate { refresh(); }));
             actions.Children.Add(Btn(T("启用选中", "Enable selected"), delegate { ToggleRows(controller, grid, true, refresh); }));
             actions.Children.Add(Btn(T("禁用选中", "Disable selected"), delegate { ToggleRows(controller, grid, false, refresh); }));
@@ -151,22 +155,27 @@ namespace WpfShell
                 HeadersVisibility = DataGridHeadersVisibility.Column,
                 GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
                 RowHeight = 28,
-                Height = 430,
                 Background = Brushes.White,
                 BorderBrush = Line,
                 BorderThickness = new Thickness(1),
                 CanUserResizeRows = false
             };
-            grid.Columns.Add(new DataGridTextColumn { Header = T("状态", "Status"), Binding = new System.Windows.Data.Binding("Status"), Width = 72 });
-            grid.Columns.Add(new DataGridTextColumn { Header = T("插件", "Plugin"), Binding = new System.Windows.Data.Binding("Name"), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
-            grid.Columns.Add(new DataGridTextColumn { Header = T("版本", "Version"), Binding = new System.Windows.Data.Binding("Version"), Width = 110 });
-            grid.Columns.Add(new DataGridTextColumn { Header = T("备注", "Notes"), Binding = new System.Windows.Data.Binding("Notes"), Width = 260 });
+            grid.Columns.Add(TextColumn(T("状态", "Status"), "Status", 78, "Status"));
+            var nameColumn = TextColumn(T("插件", "Plugin"), "Name", new DataGridLength(1, DataGridLengthUnitType.Star), "PackageName");
+            nameColumn.MinWidth = 240;
+            grid.Columns.Add(nameColumn);
+            grid.Columns.Add(TextColumn(T("版本", "Version"), "Version", 110, "Version"));
+            grid.Columns.Add(TextColumn(T("备注", "Notes"), "Notes", 248, "Notes"));
             grid.MouseDoubleClick += delegate { if (grid.SelectedItem != null) ToggleRows(controller, grid, !((PluginRow)grid.SelectedItem).Bundle.Enabled, refresh); };
-            page.Children.Add(Card(top));
-            page.Children.Add(Card(grid));
+            var layout = new DockPanel();
+            Border toolbar = Card(top);
+            DockPanel.SetDock(toolbar, Dock.Top);
+            layout.Children.Add(toolbar);
+            layout.Children.Add(Card(grid));
 
             Action applyFilter = delegate
             {
+                placeholder.Visibility = filter.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
                 string term = filter.Text.Trim();
                 List<PluginRow> visible = new List<PluginRow>();
                 foreach (PluginRow row in all)
@@ -180,12 +189,14 @@ namespace WpfShell
             };
             filter.TextChanged += delegate { applyFilter(); };
             applyFilter();
-            return new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+            return layout;
         }
 
         private static DataGridTextColumn TextColumn(string header, string path, DataGridLength width, string tooltipPath)
         {
             Style style = new Style(typeof(TextBlock));
+            style.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(7, 0, 4, 0)));
+            style.Setters.Add(new Setter(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center));
             style.Setters.Add(new Setter(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis));
             style.Setters.Add(new Setter(ToolTipService.ToolTipProperty, new System.Windows.Data.Binding(tooltipPath)));
             return new DataGridTextColumn
@@ -249,13 +260,14 @@ namespace WpfShell
                 Height = 620,
                 Owner = Application.Current.MainWindow,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Background = new SolidColorBrush(Color.FromRgb(243, 244, 246))
+                Background = (Brush)Application.Current.FindResource("PageBrush")
             };
+            window.Resources[typeof(Button)] = window.FindResource("ActionStyle");
             Grid root = new Grid { Margin = new Thickness(16) };
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition());
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            TextBlock header = Heading(bundle.DisplayName + "  ·  " + bundle.Name, 18);
+            var header = Theme.DialogTitle(string.IsNullOrEmpty(bundle.DisplayName) ? bundle.Name : bundle.DisplayName + "  ·  " + bundle.Name, "plugin");
             Grid.SetRow(header, 0); root.Children.Add(header);
             TextBox text = new TextBox
             {
@@ -313,14 +325,15 @@ namespace WpfShell
             return "";
         }
 
-        private static void UpdateSelected(MainForm controller, DataGrid grid, Action refresh)
+        private static async void UpdateSelected(MainForm controller, DataGrid grid, Action refresh)
         {
             List<PluginRow> rows = SelectedRows(grid);
             if (rows.Count == 0) { MessageBox.Show(T("请先选择插件。", "Select a plugin first.")); return; }
             BundleInfo selected = rows[0].Bundle;
             if (selected.Self || selected.Builtin || selected.Official) { MessageBox.Show(T("该插件不走 npm 更新。", "This plugin is not updated through npm.")); return; }
             string spec = selected.DependencySpec ?? "";
-            if (spec.Length == 0 || spec.StartsWith("link:", StringComparison.OrdinalIgnoreCase) || spec.StartsWith("file:", StringComparison.OrdinalIgnoreCase) || spec.StartsWith("workspace:", StringComparison.OrdinalIgnoreCase))
+            if (!System.Text.RegularExpressions.Regex.IsMatch(selected.Name ?? "", @"\A(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*\z") ||
+                !System.Text.RegularExpressions.Regex.IsMatch(spec, @"\A(?:latest|\*|[~^]?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\z"))
             { MessageBox.Show(T("这个插件不是 npm registry 安装的，无法更新。", "This plugin was not installed from npm registry.")); return; }
             if (MessageBox.Show(T("更新 " + selected.DisplayName + " 到 npm 最新版？会先备份 package.json。", "Update " + selected.DisplayName + " to latest npm? A backup is made first."), T("更新插件", "Update plugin"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             if (!controller.AllowWrite() || controller.Store == null) return;
@@ -329,20 +342,47 @@ namespace WpfShell
             catch (Exception error) { MessageBox.Show(error.Message); return; }
             try
             {
-                string comspec = Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe";
-                ProcessStartInfo info = new ProcessStartInfo(comspec)
+                string node = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';')
+                    .Select(dir => dir.Trim().Trim('"')).Where(Path.IsPathFullyQualified)
+                    .Select(dir => Path.Combine(dir, "node.exe"))
+                    .FirstOrDefault(path => File.Exists(path) && File.Exists(Path.Combine(Path.GetDirectoryName(path), "node_modules", "npm", "bin", "npm-cli.js")));
+                if (node == null) throw new FileNotFoundException("找不到带 npm 的 Node.js 安装。");
+                var info = new ProcessStartInfo(node)
                 {
-                    Arguments = "/d /s /c npm install " + selected.Name + "@latest --save --no-audit --no-fund --package-lock=false 2>&1",
                     WorkingDirectory = controller.Store.ProfileDir,
                     UseShellExecute = false,
                     CreateNoWindow = true,
                     RedirectStandardOutput = true,
-                    StandardOutputEncoding = Encoding.UTF8
+                    RedirectStandardError = true
                 };
-                using (Process process = Process.Start(info))
+                info.ArgumentList.Add(Path.Combine(Path.GetDirectoryName(node), "node_modules", "npm", "bin", "npm-cli.js"));
+                foreach (string arg in new[] { "install", selected.Name + "@latest", "--save", "--no-audit", "--no-fund", "--package-lock=false" })
+                    info.ArgumentList.Add(arg);
+                using (var process = Process.Start(info))
+                using (var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3)))
                 {
-                    string output = process.StandardOutput.ReadToEnd();
-                    process.WaitForExit();
+                    var cancel = new Button { Content = "取消更新 / Cancel", Margin = new Thickness(16) };
+                    var dialog = new Window { Title = "npm · " + selected.Name, Owner = Window.GetWindow(grid),
+                        Width = 340, Height = 130, WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = cancel };
+                    cancel.Click += delegate { timeout.Cancel(); };
+                    dialog.Closing += (_, e) => { if (!process.HasExited) { e.Cancel = true; timeout.Cancel(); } };
+                    Task<string> stdout = process.StandardOutput.ReadToEndAsync();
+                    Task<string> stderr = process.StandardError.ReadToEndAsync();
+                    using var registration = timeout.Token.Register(() =>
+                    {
+                        try { if (!process.HasExited) process.Kill(true); }
+                        catch (InvalidOperationException) { }
+                        catch (System.ComponentModel.Win32Exception) { }
+                    });
+                    var finished = process.WaitForExitAsync();
+                    dialog.Loaded += async delegate { await finished; dialog.Close(); };
+                    dialog.ShowDialog();
+                    string output = await stdout + "\n" + await stderr;
+                    if (timeout.IsCancellationRequested)
+                    {
+                        MessageBox.Show("更新已取消或超时，请检查依赖和配置。备份：" + backup);
+                        return;
+                    }
                     controller.RefreshState();
                     string tail = output.Length > 2600 ? output.Substring(output.Length - 2600) : output;
                     MessageBox.Show((process.ExitCode == 0 ? T("更新完成，重启 DSH 后生效。", "Updated; restart DSH.") : T("npm 退出码 ", "npm exit code ") + process.ExitCode) + "\n\n" + T("备份：", "Backup: ") + backup + (tail.Length == 0 ? "" : "\n\n" + tail), T("更新插件", "Update plugin"), MessageBoxButton.OK, process.ExitCode == 0 ? MessageBoxImage.Information : MessageBoxImage.Error);
@@ -619,9 +659,10 @@ namespace WpfShell
                         {
                             cts = null;
                             setBusy(false);
-                            string message = T("备份完成：", "Backup complete: ") + result.Path + "\n" + FormatBytes(result.Manifest.TotalBytes) + " · " + result.Manifest.FileCount + T(" 个文件", " files");
-                            if (result.Warnings.Count > 0) message += "\n\n" + T("警告：", "Warnings: ") + result.Warnings.Count;
-                            MessageBox.Show(message, T("备份完成", "Backup complete"), MessageBoxButton.OK, MessageBoxImage.Information);
+                            bool partial = result.Warnings.Count > 0;
+                            string message = (partial ? T("备份有警告：", "Backup with warnings: ") : T("备份完成：", "Backup complete: ")) + result.Path + "\n" + FormatBytes(result.Manifest.TotalBytes) + " · " + result.Manifest.FileCount + T(" 个文件", " files");
+                            if (result.Warnings.Count > 0) message += "\n\n" + T("警告：", "Warnings: ") + string.Join("\n", result.Warnings.Take(10));
+                            MessageBox.Show(message, partial ? T("请检查备份警告", "Check backup warnings") : T("备份完成", "Backup complete"), MessageBoxButton.OK, partial ? MessageBoxImage.Warning : MessageBoxImage.Information);
                             refresh();
                         }));
                     }
@@ -641,7 +682,7 @@ namespace WpfShell
                 row.ColumnDefinitions.Add(new ColumnDefinition());
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 StackPanel info = new StackPanel();
-                info.Children.Add(new TextBlock { Text = manifest.CreatedAt + " · " + manifest.Mode, Foreground = Ink, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+                info.Children.Add(new TextBlock { Text = manifest.CreatedAt + " · " + manifest.Mode + " · " + manifest.ProfileDir, Foreground = Ink, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
                 info.Children.Add(new TextBlock { Text = FormatBytes(manifest.TotalBytes) + " · " + manifest.FileCount + T(" 个文件", " files"), Foreground = Muted, FontSize = 10 });
                 StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
                 string backupPath = Path.Combine(service.BackupRoot, string.IsNullOrEmpty(manifest.BackupFolder) ? SafeFolderName(manifest.CreatedAt) : manifest.BackupFolder);
@@ -649,7 +690,7 @@ namespace WpfShell
                 buttons.Children.Add(Btn(T("恢复", "Restore"), delegate
                 {
                     if (cts != null) return;
-                    if (MessageBox.Show(T("恢复会覆盖当前的配置、会话和插件数据。建议先退出 DSH，并确认已有当前备份。继续？", "Restore overwrites current config, sessions and plugin data. Close DSH and confirm a current backup first. Continue?"), T("恢复全量备份", "Restore full backup"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+                    if (MessageBox.Show(manifest.ProfileDir + "\n" + string.Join("\n", manifest.Items.Where(i => i.Category == "workspace" || i.Category == "linked-source").Select(i => i.SourcePath)) + "\n" + T("恢复会覆盖当前的配置、会话和插件数据。建议先退出 DSH，并确认已有当前备份。继续？", "Restore overwrites current config, sessions and plugin data. Close DSH and confirm a current backup first. Continue?"), T("恢复全量备份", "Restore full backup"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
                     cts = new CancellationTokenSource();
                     setBusy(true);
                     status.Text = T("正在恢复…", "Restoring…");
@@ -657,7 +698,7 @@ namespace WpfShell
                     {
                         try
                         {
-                            RestoreResult result = FullBackupService.Restore(manifest, backupPath, cts.Token, progress);
+                            RestoreResult result = service.Restore(manifest, backupPath, cts.Token, progress);
                             Application.Current.Dispatcher.BeginInvoke(new Action(delegate
                             {
                                 cts = null;
@@ -723,7 +764,7 @@ namespace WpfShell
             WrapPanel toolbar = new WrapPanel { Orientation = Orientation.Horizontal };
             toolbar.Children.Add(Btn(T("重新诊断", "Run again"), delegate { report.Text = BuildDiagnosis(controller); }, true));
             toolbar.Children.Add(Btn(T("复制报告", "Copy report"), delegate { Clipboard.SetText(report.Text); }));
-            toolbar.Children.Add(Btn(T("导出诊断包", "Export"), delegate
+            toolbar.Children.Add(Btn(T("导出诊断报告", "Export report"), delegate
             {
                 Microsoft.Win32.SaveFileDialog dialog = new Microsoft.Win32.SaveFileDialog { Filter = "Text (*.txt)|*.txt", FileName = "dsh-diagnose.txt" };
                 if (dialog.ShowDialog() == true) File.WriteAllText(dialog.FileName, report.Text, new UTF8Encoding(false));
@@ -768,7 +809,6 @@ namespace WpfShell
             List<LogFinding> results = new List<LogFinding>();
             List<string> paths = ManifestStore.FindLogFiles(controller.Store == null ? null : controller.Store.ProfileDir) ?? new List<string>();
             foreach (string path in paths) files.Items.Add(path);
-            if (files.Items.Count > 0) files.SelectedIndex = 0;
             files.SelectionChanged += delegate
             {
                 if (files.SelectedItem == null) return;
@@ -777,6 +817,12 @@ namespace WpfShell
             };
 
             WrapPanel toolbar = new WrapPanel { Orientation = Orientation.Horizontal };
+            if (files.Items.Count > 0) files.SelectedIndex = 0;
+            else
+            {
+                files.IsEnabled = false;
+                page.Children.Add(Hint(T("未找到日志文件。启动 DSH 后可刷新列表或打开日志目录。", "No logs found. Start DSH and refresh, or open the log folder.")));
+            }
             toolbar.Children.Add(files);
             toolbar.Children.Add(Btn(T("刷新", "Refresh"), delegate { refresh(); }));
             toolbar.Children.Add(Btn(T("分析", "Analyze"), delegate
@@ -786,7 +832,7 @@ namespace WpfShell
                 foreach (LogFinding finding in results)
                     labels.Add("[" + finding.Severity + "] " + L.T(finding.Title) + " ×" + finding.Count);
                 findings.ItemsSource = labels;
-                content.Text = labels.Count == 0 ? T("没有匹配到常见错误。", "No common errors matched.") : content.Text;
+                if (labels.Count == 0) findings.ItemsSource = new[] { T("没有匹配到常见错误。", "No common errors matched.") };
             }, true));
             toolbar.Children.Add(Btn(T("复制日志", "Copy log"), delegate { if (!string.IsNullOrEmpty(content.Text)) Clipboard.SetText(content.Text); }));
             toolbar.Children.Add(Btn(T("打开日志目录", "Open log folder"), delegate { controller.OpenLogFolder(files.SelectedItem as string); }));
@@ -898,7 +944,7 @@ namespace WpfShell
                     };
                     StackPanel body = new StackPanel();
                     body.Children.Add(new TextBlock { Text = entry.Title, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Ink });
-                    body.Children.Add(new TextBlock { Text = entry.Description, FontSize = 11, Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 0) });
+                    body.Children.Add(new TextBlock { Text = entry.Description, FontSize = 12, FontWeight = FontWeights.Normal, Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 0) });
                     button.Content = body;
                     RepairEntry captured = entry;
                     button.Click += delegate { captured.Open(); };
@@ -994,7 +1040,7 @@ namespace WpfShell
         {
             StackPanel page = Page();
             StackPanel hero = new StackPanel();
-            hero.Children.Add(Heading("DSH 工具箱 " + Program.DisplayVersion, 22));
+            hero.Children.Add(Heading(T("DSH 工具箱 ", "DSH Toolbox ") + Program.DisplayVersion, 22));
             hero.Children.Add(Hint(T("便携版，单个 EXE，点开即用。不加载 DSH / Node / Electron；独立运行，不依赖 DSH 插件。", "Portable, single EXE, ready to run. Does not load DSH / Node / Electron; standalone, no DSH plugin required.")));
             page.Children.Add(Card(hero));
 

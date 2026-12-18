@@ -62,11 +62,18 @@ namespace WpfShell
             HudPrefs prefs = HudPrefs.Load();
             bool loading = true;
 
-            StackPanel root = new StackPanel { Margin = new Thickness(6, 6, 12, 6) };
+            var sections = new StackPanel();
+            StackPanel Section()
+            {
+                var group = new StackPanel();
+                sections.Children.Add(PageFactory.Card(group));
+                return group;
+            }
+            StackPanel root = Section();
 
             Button open = new Button
             {
-                Content = "打开悬浮窗",
+                Content = (DshExternalTools.L.IsEnglish ? "Open HUD" : "打开悬浮窗"),
                 Height = 34,
                 MinWidth = 120,
                 HorizontalAlignment = HorizontalAlignment.Left,
@@ -75,6 +82,8 @@ namespace WpfShell
                 Padding = new Thickness(16, 0, 16, 0),
                 Margin = new Thickness(0, 0, 0, 6)
             };
+            open.SetResourceReference(Control.BackgroundProperty, "AccentBrush");
+            open.SetResourceReference(Control.ForegroundProperty, "PrimaryTextBrush");
             open.Click += async delegate
             {
                 await HudLauncher.TryOpenAsync(Window.GetWindow(open), HudLauncher.ProfileOf(controller));
@@ -82,14 +91,14 @@ namespace WpfShell
             root.Children.Add(open);
             root.Children.Add(new TextBlock
             {
-                Text = "桥接插件提供数据（未安装时在 DSH 的插件安装里输入 dsh-toolbox-bridge）。通知开关在左侧「设置」里。",
+                Text = (DshExternalTools.L.IsEnglish ? "Install dsh-toolbox-bridge in DSH for live data. Manage notifications in Settings." : "桥接插件提供数据（未安装时在 DSH 的插件安装里输入 dsh-toolbox-bridge）。通知开关在左侧「设置」里。"),
                 FontSize = 11,
                 Foreground = new SolidColorBrush(Color.FromRgb(107, 114, 128)),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 16)
             });
 
-            root.Children.Add(Label("悬浮窗内容详细度"));
+            root.Children.Add(Label((DshExternalTools.L.IsEnglish ? "HUD detail level" : "悬浮窗内容详细度")));
             ComboBox detailBox = new ComboBox
             {
                 Height = 30,
@@ -99,9 +108,9 @@ namespace WpfShell
                 Margin = new Thickness(0, 0, 0, 16),
                 VerticalContentAlignment = VerticalAlignment.Center
             };
-            detailBox.Items.Add("简洁 — 只看对话（你 / AI）");
-            detailBox.Items.Add("标准 — 加思考与工具名");
-            detailBox.Items.Add("详细 — 加工具参数与结果");
+            detailBox.Items.Add((DshExternalTools.L.IsEnglish ? "Compact — conversation only" : "简洁 — 只看对话（你 / AI）"));
+            detailBox.Items.Add((DshExternalTools.L.IsEnglish ? "Standard — reasoning and tool names" : "标准 — 加思考与工具名"));
+            detailBox.Items.Add((DshExternalTools.L.IsEnglish ? "Detailed — include tool arguments and results" : "详细 — 加工具参数与结果"));
             detailBox.SelectedIndex = Math.Max(0, Math.Min(2, prefs.Detail));
             detailBox.SelectionChanged += delegate
             {
@@ -112,14 +121,15 @@ namespace WpfShell
             };
             root.Children.Add(detailBox);
 
-            root.Children.Add(Label("字体颜色（下拉预设，或直接输入 #RRGGBB）"));
+            root = Section();
+            root.Children.Add(Label((DshExternalTools.L.IsEnglish ? "Text color (preset or #RRGGBB)" : "字体颜色（下拉预设，或直接输入 #RRGGBB）")));
             root.Children.Add(ColorRow(prefs.TextColor,
                 new string[] { "浅灰", "白色", "浅蓝", "浅绿", "浅黄", "粉色", "橙色", "紫色" },
                 new string[] { "#E5E7EB", "#FFFFFF", "#BFDBFE", "#BBF7D0", "#FDE68A", "#FBCFE8", "#FDBA74", "#C4B5FD" },
                 delegate (string hex) { HudPrefs p = HudPrefs.Load(); p.TextColor = hex; p.Save(); },
                 delegate { return loading; }));
 
-            root.Children.Add(Label("背景颜色（下拉预设，或直接输入 #RRGGBB）"));
+            root.Children.Add(Label((DshExternalTools.L.IsEnglish ? "Background color (preset or #RRGGBB)" : "背景颜色（下拉预设，或直接输入 #RRGGBB）")));
             root.Children.Add(ColorRow(prefs.BackgroundColor,
                 new string[] { "深蓝", "黑色", "深紫", "深绿", "深灰", "深棕", "藏青", "暗紫" },
                 new string[] { "#111827", "#000000", "#1E1B4B", "#052E16", "#1F2937", "#3B2A20", "#0F172A", "#3B0764" },
@@ -128,7 +138,7 @@ namespace WpfShell
 
             CheckBox transparentBox = new CheckBox
             {
-                Content = "透明背景（不显示底色，只显示文字）",
+                Content = (DshExternalTools.L.IsEnglish ? "Transparent background" : "透明背景（不显示底色，只显示文字）"),
                 IsChecked = prefs.TransparentBackground,
                 FontSize = 12,
                 Margin = new Thickness(0, 0, 0, 14)
@@ -149,24 +159,24 @@ namespace WpfShell
             };
             root.Children.Add(transparentBox);
 
-            root.Children.Add(Label("文字深浅（相对背景，100% 为原色）"));
+            root.Children.Add(Label((DshExternalTools.L.IsEnglish ? "Text intensity (100% for original color)" : "文字深浅（相对背景，100% 为原色）")));
             root.Children.Add(SliderRow(20, 100, Math.Max(20, Math.Min(100, prefs.TextDepth)), "%",
                 delegate (double value) { HudPrefs p = HudPrefs.Load(); p.TextDepth = (int)Math.Round(value); p.Save(); },
                 delegate { return loading; }));
 
-            root.Children.Add(Label("悬浮窗透明度"));
+            root.Children.Add(Label((DshExternalTools.L.IsEnglish ? "HUD opacity" : "悬浮窗透明度")));
             root.Children.Add(SliderRow(30, 100, Math.Max(30, Math.Min(100, prefs.Opacity * 100)), "%",
                 delegate (double value) { HudPrefs p = HudPrefs.Load(); p.Opacity = value / 100.0; p.Save(); },
                 delegate { return loading; }));
 
-            root.Children.Add(Label("悬浮窗字号"));
+            root.Children.Add(Label((DshExternalTools.L.IsEnglish ? "HUD font size" : "悬浮窗字号")));
             root.Children.Add(SliderRow(10, 20, Math.Max(10, Math.Min(20, prefs.FontSize)), " px",
                 delegate (double value) { HudPrefs p = HudPrefs.Load(); p.FontSize = Math.Round(value); p.Save(); },
                 delegate { return loading; }, 1));
 
             CheckBox throughBox = new CheckBox
             {
-                Content = "悬浮窗点击穿透（只看不挡鼠标；用「显示/隐藏」快捷键恢复）",
+                Content = (DshExternalTools.L.IsEnglish ? "Click through the HUD (use the toggle hotkey to restore interaction)" : "悬浮窗点击穿透（只看不挡鼠标；用「显示/隐藏」快捷键恢复）"),
                 IsChecked = prefs.ClickThrough,
                 FontSize = 12,
                 Margin = new Thickness(0, 0, 0, 10)
@@ -189,17 +199,18 @@ namespace WpfShell
 
             root.Children.Add(new TextBlock
             {
-                Text = "悬浮窗大小：直接拖动窗口边缘调整；位置和大小会自动记住。快捷键默认 Ctrl+Alt+H 显示/隐藏。",
+                Text = (DshExternalTools.L.IsEnglish ? "Drag the edges to resize. Size and position are saved automatically. Default toggle: Ctrl+Alt+H." : "悬浮窗大小：直接拖动窗口边缘调整；位置和大小会自动记住。快捷键默认 Ctrl+Alt+H 显示/隐藏。"),
                 FontSize = 11,
                 Foreground = new SolidColorBrush(Color.FromRgb(107, 114, 128)),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 18)
             });
 
-            root.Children.Add(Label("悬浮窗快捷键"));
+            root = Section();
+            root.Children.Add(Label((DshExternalTools.L.IsEnglish ? "HUD shortcuts" : "悬浮窗快捷键")));
             root.Children.Add(new TextBlock
             {
-                Text = "全局生效；改完立即应用。若与其它程序冲突会注册失败。",
+                Text = (DshExternalTools.L.IsEnglish ? "Global shortcuts take effect immediately unless already in use." : "全局生效；改完立即应用。若与其它程序冲突会注册失败。"),
                 FontSize = 11,
                 Foreground = new SolidColorBrush(Color.FromRgb(107, 114, 128)),
                 TextWrapping = TextWrapping.Wrap,
@@ -260,7 +271,7 @@ namespace WpfShell
             loading = false;
             return new ScrollViewer
             {
-                Content = root,
+                Content = sections,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
             };

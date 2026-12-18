@@ -548,9 +548,9 @@ namespace DshExternalTools
             }
 
             string environment = Environment.GetEnvironmentVariable("DSH_PROFILE_DIR");
-            if (!string.IsNullOrEmpty(environment) && File.Exists(Path.Combine(environment, "package.json")))
+            if (!string.IsNullOrWhiteSpace(environment))
             {
-                return environment;
+                return Path.GetFullPath(environment);
             }
 
             string home = Environment.GetEnvironmentVariable("DSH_HOME");
@@ -1034,20 +1034,24 @@ namespace DshExternalTools
         public string BackupManifest()
         {
             Directory.CreateDirectory(BackupDir);
-            string name = "package.backup-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Process.GetCurrentProcess().Id + ".json";
+            string name = "package.backup-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N") + ".json";
             string target = Path.Combine(BackupDir, name);
-            File.Copy(ManifestPath, target, true);
-            PruneBackups();
+            File.Copy(ManifestPath, target, false);
+            File.SetLastWriteTimeUtc(target, DateTime.UtcNow);
+            PruneBackups(target);
             return target;
         }
 
-        private void PruneBackups()
+        private void PruneBackups(string newest)
         {
             try
             {
                 string[] files = Directory.GetFiles(BackupDir, "package.backup-*.json");
                 Array.Sort(files, delegate(string left, string right)
                 {
+                    if (left == right) return 0;
+                    if (left == newest) return -1;
+                    if (right == newest) return 1;
                     return File.GetLastWriteTime(right).CompareTo(File.GetLastWriteTime(left));
                 });
                 for (int index = 10; index < files.Length; index++)
@@ -1080,12 +1084,15 @@ namespace DshExternalTools
 
             string text = File.ReadAllText(full, Encoding.UTF8).TrimStart('\uFEFF');
             Dictionary<string, object> doc = Parse(text) as Dictionary<string, object>;
-            if (doc == null || GetBundles(doc) == null)
+            var dshRoot = doc == null ? null : AsDict(GetValue(doc, "dsh"));
+            var profile = dshRoot == null ? null : AsDict(GetValue(dshRoot, "profile"));
+            var bundles = profile == null ? null : GetValue(profile, "bundles") as object[];
+            if (bundles == null || Array.Exists(bundles, item => string.IsNullOrWhiteSpace(item as string)))
             {
                 throw new InvalidOperationException("备份不是合法的 profile 配置");
             }
             BackupManifest();
-            File.WriteAllText(ManifestPath, text, Utf8NoBom);
+            WriteManifest(text);
             ReadDoc();
             Log("restore " + Path.GetFileName(full));
         }
@@ -1176,13 +1183,24 @@ namespace DshExternalTools
             Dictionary<string, object> doc = ReadDoc();
             List<string> selected = GetBundles(doc);
             string backup = BackupManifest();
+            object previous;
+            if (raw.TryGetValue("Previous", out previous) && previous is object[])
+                foreach (object item in (object[])previous)
+                    if (item is string) info.Previous.Add((string)item);
+            int restored = 0;
             foreach (string name in info.Removed)
             {
                 if (!selected.Contains(name) && IsInstalled(doc, name))
                 {
                     selected.Add(name);
+                    restored++;
                 }
             }
+            var ordered = new List<string>();
+            foreach (string name in info.Previous)
+                if (selected.Remove(name)) ordered.Add(name);
+            ordered.AddRange(selected);
+            selected = ordered;
             Dictionary<string, object> dsh = EnsureDict(doc, "dsh");
             Dictionary<string, object> profile = EnsureDict(dsh, "profile");
             profile["bundles"] = selected.ToArray();
@@ -1192,8 +1210,8 @@ namespace DshExternalTools
             string archived = Path.Combine(BackupDir, "safe-mode-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".json");
             try { File.Move(SafeModePath, archived); }
             catch { try { File.Delete(SafeModePath); } catch { } }
-            Log("safe-mode exit restored=" + info.Removed.Count);
-            return "已退出安全模式，恢复 " + info.Removed.Count + " 个插件。\n备份：" + backup;
+            Log("safe-mode exit restored=" + restored);
+            return "已退出安全模式，恢复 " + restored + " 个插件。\n备份：" + backup;
         }
 
         public void ResetPatchLayer()
@@ -1203,7 +1221,7 @@ namespace DshExternalTools
             {
                 Directory.CreateDirectory(BackupDir);
                 string target = Path.Combine(BackupDir, "cordis.patch-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".yml");
-                File.Copy(patch, target, true);
+                File.Copy(patch, target, false);
                 File.WriteAllText(patch, "[]\n", Utf8NoBom);
                 Log("patch reset backup=" + target);
             }
@@ -1216,7 +1234,7 @@ namespace DshExternalTools
 
         public void WriteManifest(string json)
         {
-            string temporary = ManifestPath + ".dshx-" + Process.GetCurrentProcess().Id + ".tmp";
+            string temporary = ManifestPath + ".dshx-" + Guid.NewGuid().ToString("N") + ".tmp";
             File.WriteAllText(temporary, json, Utf8NoBom);
             try
             {
@@ -1229,9 +1247,8 @@ namespace DshExternalTools
                     File.Move(temporary, ManifestPath);
                 }
             }
-            catch
+            finally
             {
-                File.Copy(temporary, ManifestPath, true);
                 try { File.Delete(temporary); }
                 catch { }
             }
@@ -1556,7 +1573,7 @@ namespace DshExternalTools
             string environment = Environment.GetEnvironmentVariable("DSH_NODE_EXECUTABLE");
             if (!string.IsNullOrEmpty(environment) && File.Exists(environment))
             {
-                return environment;
+                return Path.GetFullPath(environment);
             }
             string registered = FindRegisteredDsh();
             if (registered != null)

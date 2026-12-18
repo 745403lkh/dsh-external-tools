@@ -1,0 +1,146 @@
+using DshExternalTools;
+using WpfShell;
+using System.Text.Json;
+using System.Text;
+using System.Net;
+using System.Net.Sockets;
+using ZstdSharp;
+
+static void Check(bool ok, string name)
+{
+    if (!ok) throw new Exception(name);
+    Console.WriteLine("PASS " + name);
+}
+static void Reject(Action action, string name)
+{
+    try { action(); }
+    catch (Exception e) when (e is IOException or InvalidDataException or InvalidOperationException or OperationCanceledException)
+    { Console.WriteLine("PASS " + name + " (" + e.Message + ")"); return; }
+    throw new Exception("Not rejected: " + name);
+}
+
+string root = Directory.CreateDirectory(Path.Combine("_local", "review-"+Guid.NewGuid().ToString("N"))).FullName;
+string Dir(string rel) => Directory.CreateDirectory(Path.Combine(root, rel)).FullName;
+string profile = Dir("profiles/a"), other = Dir("profiles/b"), backup = Dir("backups");
+string first = Dir("A/demo"), second = Dir("B/demo");
+string a = Path.Combine(first,"file.txt"), b = Path.Combine(second,"file.txt");
+File.WriteAllText(a,"A");
+File.WriteAllText(b,"B");
+File.WriteAllText(Path.Combine(first,".credentials.yaml"),"fake");
+File.WriteAllText(Path.Combine(Dir("storages"),"workspace.json"), JsonSerializer.Serialize(new {
+    tables = new { workspaces = new { a = new { path = first }, b = new { path = second } } }
+}));
+var options = new BackupOptions { Mode = BackupMode.Custom, IncludeConfig = false, IncludeSettings = false,
+    IncludeWorkspaces = true, Workspaces = new() {first,second}, IncludePluginData = false, IncludeWorkspaceIndex = false };
+var service = new FullBackupService(profile, root, backup);
+var saved = service.CreateBackup(options, default, null);
+var manifest = FullBackupService.ListBackups(profile,backup).Single();
+Check(manifest.FileCount == 2 && manifest.Items.Select(x=>x.Id).Distinct().Count()==2, "separate IDs and no credentials");
+Check(FullBackupService.ListBackups(other,backup).Count == 0, "profile filter");
+Reject(()=>new FullBackupService(other,root,backup).Restore(manifest,saved.Path,default,null),"wrong profile");
+Reject(()=>new FullBackupService(profile,root,first).BuildPlan(options,default),"nested output");
+File.WriteAllText(a,"oldA");
+File.WriteAllText(b,"oldB");
+void Restore() => service.Restore(manifest,saved.Path,default,null);
+string blocked = Path.Combine(Dir("profiles/a/.dsh-external-tools"),"restore-safety");
+File.WriteAllText(blocked,"blocked");
+Reject(Restore,"safety copy blocked");
+File.Delete(blocked);
+Check(File.ReadAllText(a)=="oldA" && File.ReadAllText(b)=="oldB","no premature writes");
+using var cancel = new CancellationTokenSource();
+Reject(()=>service.Restore(manifest,saved.Path,cancel.Token,new CancelAfterWrite(cancel)), "cancellation");
+Check(File.ReadAllText(a)=="oldA" && File.ReadAllText(b)=="oldB","rollback");
+Restore();
+Check(File.ReadAllText(a)=="A" && File.ReadAllText(b)=="B","workspace roundtrip");
+var indexBackup = service.CreateBackup(new BackupOptions { Mode = BackupMode.Custom,
+    IncludeConfig = false, IncludeSettings = false, IncludePluginData = false,
+    IncludeWorkspaces = false, IncludeWorkspaceIndex = true }, default, null);
+string indexPath = Path.Combine(root, "storages", "workspace.json");
+string originalIndex = File.ReadAllText(indexPath);
+File.WriteAllText(indexPath, "{}");
+service.Restore(indexBackup.Manifest, indexBackup.Path, default, null);
+Check(File.ReadAllText(indexPath) == originalIndex, "standalone workspace index roundtrip");
+string id = manifest.Items[1].Id;
+manifest.Items[1].Id = manifest.Items[0].Id;
+Reject(Restore,"duplicate ID");
+manifest.Items[1].Id = id;
+var file = Path.Combine(saved.Path,"items",id,"files","file.txt");
+File.WriteAllText(file,"C");
+Reject(Restore,"same-size corruption");
+File.Delete(file);
+Reject(Restore,"missing backup");
+
+var package = Path.Combine(profile,"package.json");
+string[] plugins = ["one","@deepseek-ai/dsh-base","two","@deepseek-ai/dsh-web-app"];
+File.WriteAllText(package,JsonSerializer.Serialize(new { dependencies = new { one="1.0.0",two="1.0.0" },
+    dsh = new { profile = new { bundles = plugins } } }));
+var store = new ManifestStore(profile);
+Check(store.BackupManifest()!=store.BackupManifest(),"unique snapshot paths");
+for(int i=0; i<12; ++i)
+{
+    File.SetLastWriteTimeUtc(package,DateTime.UtcNow.AddDays(-i));
+    if (!File.Exists(store.BackupManifest())) throw new Exception("Newest backup pruned");
+}
+Check(Directory.GetFiles(store.BackupDir,"package.backup-*.json").Length==10,"snapshot retention");
+var invalid = Path.Combine(store.BackupDir,"bad.json");
+File.WriteAllText(invalid,"{\"unrelated\":true}");
+Reject(()=>store.RestoreBackup(invalid,true),"invalid profile");
+store.EnterSafeMode(true);
+store.ExitSafeMode(true);
+Check(store.GetBundles(store.ReadDoc()).SequenceEqual(plugins),"safe mode order");
+
+string log=Path.Combine(root,"session.v4.jsonl.zstd");
+void WriteLog(string last)
+{
+    using var compressor = new Compressor(3);
+    string json = "{\"type\":\"session\"}\n{\"type\":\"user/message\",\"seq\":5}\n"+last+"\n";
+    File.WriteAllBytes(log,compressor.Wrap(Encoding.UTF8.GetBytes(json)).ToArray());
+}
+foreach(string line in new[]{
+    """{"type":"developer/message","seq":8,"data":{"turn":1,"step":1,"headerSeq":100}}""",
+    """{"type":"command/done","seq":8,"data":{"sourceEventSeq":50}}""",
+    """{"type":"session-log-deepseek/delivery-accepted","seq":8,"data":{"sessionFormatVersion":4}}"""})
+{
+    WriteLog(line);
+    Check(!SessionRepairService.Scan(log).CanRepair && !SessionRepairService.Repair(log).Success,"unresolved reference");
+}
+WriteLog("""{"type":"session/title","seq":8,"data":{"messageSeqs":[5]}}""");
+using(var writer = new FileStream(log,FileMode.Append,FileAccess.Write,FileShare.ReadWrite|FileShare.Delete))
+    Check(!SessionRepairService.Repair(log).Success,"active writer rejected");
+var repaired=SessionRepairService.Repair(log);
+Check(repaired.Success && !SessionRepairService.Scan(log).HasIssues, "valid remap: "+repaired.Error);
+Check(SessionRepairService.RestoreBackup(log,repaired.BackupPath).Success,"session restore");
+
+Environment.SetEnvironmentVariable("DSH_TOOLBOX_STATE_DIR",root);
+using var listener = new TcpListener(IPAddress.Loopback,0);
+listener.Start();
+int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+void State(string token) => File.WriteAllText(BridgeClient.BridgeFile,JsonSerializer.Serialize(new {port,token}));
+State("first");
+using var client=new BridgeClient();
+client.Start();
+async Task Poll(int since,int reply)
+{
+    using var timeout = new CancellationTokenSource(15000);
+    using var socket = await listener.AcceptTcpClientAsync(timeout.Token);
+    using var stream = socket.GetStream();
+    using var reader = new StreamReader(stream);
+    var line = await reader.ReadLineAsync(timeout.Token);
+    Check(line.Contains("since="+since+" "), "poll cursor "+since);
+    while(!string.IsNullOrEmpty(await reader.ReadLineAsync(timeout.Token))) {}
+    if(reply<0) { await Task.Delay(8500); return; }
+    string body = JsonSerializer.Serialize(new {lastId=reply,events=Array.Empty<object>()});
+    await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n{body}"));
+}
+await Poll(0,12);
+await Poll(12,-1);
+Check(!client.Connected,"timeout disconnect");
+await Poll(12,14);
+State("second");
+await Poll(14,-1);
+await Poll(0,1);
+
+class CancelAfterWrite(CancellationTokenSource source): IProgress<BackupProgress>
+{
+    public void Report(BackupProgress value) => source.Cancel();
+}

@@ -43,12 +43,15 @@ const CLIENT_FRESH_MS = 15000;
 
 function readJson(req) {
   return new Promise((resolve) => {
-    let body = '';
+    const chunks = [];
+    let bytes = 0;
     req.on('data', (chunk) => {
-      body += chunk;
-      if (body.length > 1048576) req.destroy();
+      bytes += chunk.length;
+      if (bytes > 1048576) { resolve({}); req.destroy(); return; }
+      chunks.push(chunk);
     });
     req.on('end', () => {
+      const body = Buffer.concat(chunks).toString('utf8');
       try { resolve(body ? JSON.parse(body) : {}); } catch { resolve({}); }
     });
     req.on('error', () => resolve({}));
@@ -178,17 +181,22 @@ export function apply(ctx, config = {}) {
   };
 
   const approvalListener = async (request, next) => {
+    let delegated;
+    const delegate = () => (delegated ??= Promise.resolve().then(() => next()));
     try {
-      if (disposed) return await next();
+      if (disposed) return delegate();
       // No toolbox listening lately: the desktop prompt answers as before.
       const clientAge = Date.now() - lastClientSeen;
-      if (clientAge > CLIENT_FRESH_MS) { dbgLog('approval delegated: client stale age=' + clientAge); return await next(); }
-      if (config.notifyApprovals === false) { dbgLog('approval delegated: notifyApprovals=false'); return await next(); }
-      if (!notifyEnabled) { dbgLog('approval delegated: notifications off'); return await next(); }
+      if (clientAge > CLIENT_FRESH_MS) { dbgLog('approval delegated: client stale age=' + clientAge); return delegate(); }
+      if (config.notifyApprovals === false) { dbgLog('approval delegated: notifyApprovals=false'); return delegate(); }
+      if (!notifyEnabled) { dbgLog('approval delegated: notifications off'); return delegate(); }
 
       const id = randomUUID();
       const sessionId = sessionIdOf(request?.agent) ?? null;
       const toolName = typeof request?.toolName === 'string' ? request.toolName : '';
+      const command = typeof request?.command === 'string' ? request.command : '';
+      // Without a complete operation and a session, let the host own the prompt.
+      if (!sessionId || !toolName || !command.trim() || command.length > 32768) return delegate();
       const reason = textOf(request);
       const signal = request?.signal;
       dbgLog('approval claimed id=' + id + ' tool=' + toolName + ' clientAge=' + clientAge);
@@ -204,7 +212,7 @@ export function apply(ctx, config = {}) {
           if (value === undefined) {
             dbgLog('approval lease timeout -> delegated id=' + id);
             push({ type: 'approval-ended', approvalId: id, outcome: 'delegated' });
-            Promise.resolve(next()).then(resolve, () => resolve('rejected'));
+            delegate().then(resolve, () => resolve('rejected'));
           } else {
             dbgLog('approval finished id=' + id + ' outcome=' + value);
             push({ type: 'approval-ended', approvalId: id, outcome: value });
@@ -223,13 +231,14 @@ export function apply(ctx, config = {}) {
           approvalId: id,
           sessionId,
           toolName,
+          command,
           reason,
           expiresAt: Date.now() + leaseMs,
         });
       });
       return outcome;
     } catch {
-      return await next();
+      return delegate();
     }
   };
 

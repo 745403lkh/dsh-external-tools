@@ -19,6 +19,7 @@ namespace WpfShell
         public string ApprovalId;
         public string ToolName;
         public string Reason;
+        public string Command;
         public string Outcome;
         public long ExpiresAt;
         public string Error;
@@ -41,6 +42,7 @@ namespace WpfShell
         private string baseUrl;
         private string token;
         private long lastId;
+        private string cursorToken;
         private int connected;
         private int running;
         private string statusNote = "";
@@ -68,7 +70,11 @@ namespace WpfShell
         public void Start()
         {
             if (Interlocked.Exchange(ref running, 1) == 1) return;
-            Task.Run(delegate { return Loop(cts.Token); });
+            Task.Run(async () =>
+            {
+                try { await Loop(cts.Token); }
+                finally { Interlocked.Exchange(ref running, 0); }
+            });
         }
 
         private bool LoadBridge()
@@ -84,6 +90,11 @@ namespace WpfShell
                     string version = root.TryGetProperty("version", out JsonElement v) ? v.GetString() : "";
                     if (port <= 0 || string.IsNullOrEmpty(value)) return false;
                     baseUrl = "http://127.0.0.1:" + port.ToString(CultureInfo.InvariantCulture);
+                    if (cursorToken != value)
+                    {
+                        Interlocked.Exchange(ref lastId, 0);
+                        cursorToken = value;
+                    }
                     token = value;
                     BridgeVersion = version;
                     return true;
@@ -135,6 +146,7 @@ namespace WpfShell
                                 await Task.Delay(800, stop);
                                 continue;
                             }
+                            response.EnsureSuccessStatusCode();
                             string json = await response.Content.ReadAsStringAsync();
                             using (JsonDocument doc = JsonDocument.Parse(json))
                             {
@@ -156,7 +168,7 @@ namespace WpfShell
                     SetConnected(true, note);
                     await Task.Delay(250, stop);
                 }
-                catch (OperationCanceledException)
+                catch (OperationCanceledException) when (stop.IsCancellationRequested)
                 {
                     break;
                 }
@@ -178,6 +190,7 @@ namespace WpfShell
             ev.Text = GetString(item, "text");
             ev.ApprovalId = GetString(item, "approvalId");
             ev.ToolName = GetString(item, "toolName");
+            ev.Command = GetString(item, "command");
             ev.Reason = GetString(item, "reason");
             ev.Outcome = GetString(item, "outcome");
             ev.Error = GetString(item, "error");

@@ -125,7 +125,11 @@ namespace WpfShell
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             header.MouseLeftButtonDown += delegate { try { DragMove(); } catch { } };
-            StackPanel heading = new StackPanel { Orientation = Orientation.Horizontal };
+            var heading = new DockPanel { ClipToBounds = true };
+            var badge = new Image { Width = 20, Height = 20, Margin = new Thickness(0, 0, 6, 0) };
+            badge.SetResourceReference(Image.SourceProperty, "Icon.hud");
+            badge.SetResourceReference(VisibilityProperty, "BAVisibility");
+            heading.Children.Add(badge);
             titleText = new TextBlock
             {
                 Text = "DSH 工具箱 · 悬浮窗",
@@ -134,7 +138,7 @@ namespace WpfShell
                 FontSize = 12,
                 VerticalAlignment = VerticalAlignment.Center
             };
-            heading.Children.Add(titleText);
+            titleText.TextTrimming = TextTrimming.CharacterEllipsis;
             statusText = new TextBlock
             {
                 Text = "连接中…",
@@ -143,7 +147,9 @@ namespace WpfShell
                 Margin = new Thickness(10, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center
             };
+            DockPanel.SetDock(statusText, Dock.Right);
             heading.Children.Add(statusText);
+            heading.Children.Add(titleText);
             header.Children.Add(heading);
 
             StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal };
@@ -292,6 +298,7 @@ namespace WpfShell
                 Padding = new Thickness(6, 2, 6, 2),
                 Cursor = Cursors.Hand
             };
+            button.SetResourceReference(StyleProperty, "HudButton");
             button.Click += delegate { click(); };
             return button;
         }

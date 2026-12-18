@@ -27,6 +27,7 @@
     <sys:String x:Key="StatSafety">Safe mode</sys:String>
     <sys:String x:Key="Tools">Tools</sys:String>
     <sys:String x:Key="ToolsHint">Choose a tool to start; used tools are added here.</sys:String>
+    <sys:String x:Key="BackLabel">Back</sys:String>
     <sys:String x:Key="Back">← Back</sys:String>
     <sys:String x:Key="CardPluginTitle">Plugin Control</sys:String>
     <sys:String x:Key="CardPluginDesc">Inspect all plugins, disable suspicious ones, view details and npm updates.</sys:String>
@@ -71,4 +72,5 @@
     <sys:String x:Key="WpfNotice">This project is released under the MIT License. The shell is built with WPF and .NET; WPF and .NET are provided by Microsoft under the MIT License. This project is not affiliated with or endorsed by Microsoft.</sys:String>
     <sys:String x:Key="DotnetNotice">The self-contained single file includes the .NET runtime. When redistributing, keep LICENSE-MIT.txt, dotnet-LICENSE.txt and dotnet-ThirdPartyNotices.txt together with the EXE.</sys:String>
     <sys:String x:Key="ForceWrite">Force write while DSH runs</sys:String>
+    <sys:String x:Key="BridgeChecking">Bridge: checking</sys:String>
 </ResourceDictionary>

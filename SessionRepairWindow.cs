@@ -14,10 +14,10 @@ namespace WpfShell
     /// </summary>
     public class SessionRepairWindow : Window
     {
-        private static readonly Brush Ink = new SolidColorBrush(Color.FromRgb(17, 24, 39));
-        private static readonly Brush Muted = new SolidColorBrush(Color.FromRgb(107, 114, 128));
-        private static readonly Brush Accent = new SolidColorBrush(Color.FromRgb(37, 99, 235));
-        private static readonly Brush Line = new SolidColorBrush(Color.FromRgb(229, 231, 235));
+        private static Brush Ink => (Brush)Application.Current.FindResource("InkBrush");
+        private static Brush Muted => (Brush)Application.Current.FindResource("MutedBrush");
+        private static Brush Accent => (Brush)Application.Current.FindResource("AccentInkBrush");
+        private static Brush Line => (Brush)Application.Current.FindResource("LineBrush");
         private static readonly Brush Danger = new SolidColorBrush(Color.FromRgb(180, 35, 24));
 
         private readonly WorkspaceSessionPicker picker;
@@ -30,6 +30,9 @@ namespace WpfShell
         private readonly ComboBox backupList;
         private readonly Button restoreButton;
         private SessionScanResult currentScan;
+        private int scanVersion;
+        private bool writing;
+        private string scannedPath;
 
         public SessionRepairWindow(string dshHome)
         {
@@ -40,7 +43,8 @@ namespace WpfShell
             MinHeight = 560;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             ShowInTaskbar = false;
-            Background = new SolidColorBrush(Color.FromRgb(245, 246, 248));
+            Resources[typeof(Button)] = FindResource("ActionStyle");
+            SetResourceReference(BackgroundProperty, "PageBrush");
             Language = System.Windows.Markup.XmlLanguage.GetLanguage("zh-CN");
             FontFamily = new FontFamily("Microsoft YaHei UI, Segoe UI");
 
@@ -49,7 +53,7 @@ namespace WpfShell
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
             StackPanel header = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
-            header.Children.Add(new TextBlock { Text = "会话日志修复", FontSize = 22, FontWeight = FontWeights.SemiBold, Foreground = Ink });
+            header.Children.Add(Theme.DialogTitle("会话日志修复", "repair"));
             header.Children.Add(new TextBlock
             {
                 Text = "检查会话日志的 seq 连续性、投递记录和 turn/step；修复后重新编号并复验，也可以随时从备份恢复，不改对话内容。",
@@ -179,15 +183,10 @@ namespace WpfShell
 
         private static Border Card(UIElement child)
         {
-            return new Border
-            {
-                Background = Brushes.White,
-                BorderBrush = new SolidColorBrush(Color.FromRgb(229, 231, 235)),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(10),
-                Padding = new Thickness(14),
-                Child = child
-            };
+            Border card = PageFactory.Card(child);
+            card.Margin = new Thickness(0);
+            card.Padding = new Thickness(14);
+            return card;
         }
 
         private static Button Btn(string text, Action click, bool primary)
@@ -203,9 +202,9 @@ namespace WpfShell
             };
             if (primary)
             {
-                button.Background = Accent;
-                button.Foreground = Brushes.White;
-                button.BorderBrush = Accent;
+                button.SetResourceReference(Control.BackgroundProperty, "AccentBrush");
+                button.SetResourceReference(Control.ForegroundProperty, "PrimaryTextBrush");
+                button.SetResourceReference(Control.BorderBrushProperty, "AccentInkBrush");
             }
             button.Click += delegate { click(); };
             return button;
@@ -213,7 +212,9 @@ namespace WpfShell
 
         private void OnSessionChanged(SessionConversationInfo session)
         {
+            scanVersion++;
             currentScan = null;
+            scannedPath = null;
             issueList.ItemsSource = null;
             statusText.Text = "";
             repairButton.IsEnabled = false;
@@ -248,13 +249,14 @@ namespace WpfShell
 
         private bool CanRestore()
         {
-            return picker.SelectedSession != null && backupList.SelectedItem is SessionBackupInfo;
+            return !writing && picker.SelectedSession != null && backupList.SelectedItem is SessionBackupInfo;
         }
 
         private async Task ScanAsync()
         {
             SessionConversationInfo session = picker.SelectedSession;
-            if (session == null) return;
+            if (session == null || writing) return;
+            int version = ++scanVersion;
             scanButton.IsEnabled = false;
             repairButton.IsEnabled = false;
             statusText.Foreground = Muted;
@@ -263,17 +265,20 @@ namespace WpfShell
             try
             {
                 SessionScanResult result = await Task.Run(() => SessionRepairService.Scan(session.LogPath));
+                if (version != scanVersion || session.LogPath != picker.SelectedSession?.LogPath) return;
+                scannedPath = session.LogPath;
                 currentScan = result;
                 ApplyScan(result);
             }
             catch (Exception error)
             {
+                if (version != scanVersion) return;
                 statusText.Foreground = Danger;
                 statusText.Text = "扫描失败：" + error.Message;
             }
             finally
             {
-                scanButton.IsEnabled = true;
+                if (version == scanVersion) scanButton.IsEnabled = true;
             }
         }
 
@@ -327,14 +332,17 @@ namespace WpfShell
         private async Task RepairAsync()
         {
             SessionConversationInfo session = picker.SelectedSession;
-            if (session == null || currentScan == null || !currentScan.HasIssues || !currentScan.CanRepair) return;
+            if (writing || session == null || session.LogPath != scannedPath || currentScan == null || !currentScan.HasIssues || !currentScan.CanRepair) return;
             MessageBoxResult confirm = MessageBox.Show(
-                "将修复 " + currentScan.Issues.Count + " 个问题（seq 连续性、投递记录、无效 turn/step）。\n\n" +
+                session.LogPath + "\n将修复 " + currentScan.Issues.Count + " 个问题（seq 连续性、投递记录、无效 turn/step）。\n\n" +
                 "适用于会话打不开、对话在列表里消失、消息顺序错乱。原日志会备份为 .bak-时间；用户、助手和工具内容不改。继续吗？",
                 "确认修复",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning);
-            if (confirm != MessageBoxResult.Yes) return;
+            if (confirm != MessageBoxResult.Yes || session.LogPath != picker.SelectedSession?.LogPath) return;
+            scanVersion++;
+            writing = true;
+            picker.IsEnabled = backupList.IsEnabled = restoreButton.IsEnabled = false;
 
             scanButton.IsEnabled = false;
             repairButton.IsEnabled = false;
@@ -351,6 +359,7 @@ namespace WpfShell
                 }
 
                 SessionScanResult after = await Task.Run(() => SessionRepairService.Scan(session.LogPath));
+                scannedPath = session.LogPath;
                 currentScan = after;
                 ApplyScan(after);
                 if (result.Repaired == 0)
@@ -369,6 +378,9 @@ namespace WpfShell
             }
             finally
             {
+                writing = false;
+                picker.IsEnabled = backupList.IsEnabled = true;
+                restoreButton.IsEnabled = CanRestore();
                 scanButton.IsEnabled = true;
                 repairButton.IsEnabled = currentScan != null && currentScan.HasIssues && currentScan.CanRepair;
             }
@@ -378,15 +390,18 @@ namespace WpfShell
         {
             SessionConversationInfo session = picker.SelectedSession;
             SessionBackupInfo backup = backupList.SelectedItem as SessionBackupInfo;
-            if (session == null || backup == null) return;
+            if (writing || session == null || backup == null) return;
 
             MessageBoxResult confirm = MessageBox.Show(
-                "将用这个备份覆盖当前会话日志：\n" + backup.FileName + "\n\n" +
+                session.LogPath + "\n将用这个备份覆盖当前会话日志：\n" + backup.FileName + "\n\n" +
                 "当前日志会先另存为 .bak-时间 备份，所以恢复本身也可以撤回。继续吗？",
                 "从备份恢复",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning);
-            if (confirm != MessageBoxResult.Yes) return;
+            if (confirm != MessageBoxResult.Yes || session.LogPath != picker.SelectedSession?.LogPath) return;
+            scanVersion++;
+            writing = true;
+            picker.IsEnabled = backupList.IsEnabled = restoreButton.IsEnabled = false;
 
             scanButton.IsEnabled = false;
             repairButton.IsEnabled = false;
@@ -405,6 +420,7 @@ namespace WpfShell
                 }
 
                 SessionScanResult after = await Task.Run(() => SessionRepairService.Scan(session.LogPath));
+                scannedPath = session.LogPath;
                 currentScan = after;
                 ApplyScan(after);
                 statusText.Text = "已从备份恢复（" + result.Events + " 个事件）。当前日志另存为：" +
@@ -421,9 +437,11 @@ namespace WpfShell
             }
             finally
             {
+                writing = false;
+                picker.IsEnabled = backupList.IsEnabled = true;
+                restoreButton.IsEnabled = CanRestore();
                 scanButton.IsEnabled = true;
                 repairButton.IsEnabled = currentScan != null && currentScan.HasIssues && currentScan.CanRepair;
-                restoreButton.IsEnabled = CanRestore();
             }
         }
 

@@ -78,6 +78,12 @@ namespace WpfShell
                 string pkgPath = Path.Combine(profile, "package.json");
                 if (!File.Exists(pkgPath)) { message = "找不到 profile: " + pkgPath; return false; }
 
+                if (string.Equals(Path.GetFullPath(source), Path.GetFullPath(StoreDir), StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("桥接安装源与目标相同。");
+                string original = File.ReadAllText(pkgPath, Encoding.UTF8).TrimStart('\uFEFF');
+                JsonObject root = JsonNode.Parse(original) as JsonObject;
+                if (root?["dsh"]?["profile"]?["bundles"] is not JsonArray)
+                    throw new InvalidDataException("无效的 profile 配置");
                 Directory.CreateDirectory(StoreDir);
                 foreach (string file in new[] { "package.json", "cordis.patch.yml", "README.md" })
                 {
@@ -90,22 +96,18 @@ namespace WpfShell
                 string sourceLib = Path.Combine(source, "lib");
                 string targetLib = Path.Combine(StoreDir, "lib");
                 if (!Directory.Exists(sourceLib)) throw new DirectoryNotFoundException("bridge/lib 不存在");
-                if (Directory.Exists(targetLib)) { ClearReadOnly(targetLib); Directory.Delete(targetLib, true); }
-                CopyDirectory(sourceLib, targetLib);
+                Directory.CreateDirectory(targetLib);
+                if (new DirectoryInfo(targetLib).LinkTarget != null) throw new IOException("桥接目录不能是链接。");
+                File.Copy(Path.Combine(sourceLib, "index.js"), Path.Combine(targetLib, "index.js"), true);
 
                 string modules = Path.Combine(profile, "node_modules");
                 Directory.CreateDirectory(modules);
                 string link = Path.Combine(modules, PackageName);
-                RemoveLinkOrDirectory(link);
-                RunCommand("cmd.exe", "/c mklink /J \"" + link + "\" \"" + StoreDir + "\"");
 
                 string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
                 string backup = pkgPath + ".bak-toolbox-" + stamp;
-                File.Copy(pkgPath, backup, true);
-
-                string original = File.ReadAllText(pkgPath, Encoding.UTF8).TrimStart('\uFEFF');
-                JsonObject root = JsonNode.Parse(original) as JsonObject;
-                if (root == null) throw new InvalidDataException("package.json 不是 JSON 对象");
+                backup += "-" + Guid.NewGuid().ToString("N");
+                File.Copy(pkgPath, backup, false);
 
                 JsonObject dependencies = root["dependencies"] as JsonObject;
                 if (dependencies == null) { dependencies = new JsonObject(); root["dependencies"] = dependencies; }
@@ -125,11 +127,7 @@ namespace WpfShell
                 if (!present) bundles.Add(PackageName);
 
                 string output = root.ToJsonString(WriteOptions);
-                string temp = pkgPath + ".toolbox-tmp";
-                File.WriteAllText(temp, output, new UTF8Encoding(false));
-                using (JsonDocument verify = JsonDocument.Parse(File.ReadAllText(temp, Encoding.UTF8))) { }
-                File.Copy(temp, pkgPath, true);
-                File.Delete(temp);
+                CommitProfile(pkgPath, original, output, link, true);
 
                 message = "桥接插件已安装（版本 " + BridgeClient.ExpectedVersion + "）。\n重启 DSH 后生效；之后打开悬浮窗，标题栏显示「已连接」即可用。\n\n备份：" + backup;
                 return true;
@@ -149,7 +147,6 @@ namespace WpfShell
                 string pkgPath = Path.Combine(profile, "package.json");
                 if (!File.Exists(pkgPath)) { message = "找不到 profile: " + pkgPath; return false; }
                 string link = Path.Combine(profile, "node_modules", PackageName);
-                RemoveLinkOrDirectory(link);
 
                 string original = File.ReadAllText(pkgPath, Encoding.UTF8).TrimStart('\uFEFF');
                 JsonObject root = JsonNode.Parse(original) as JsonObject;
@@ -163,13 +160,10 @@ namespace WpfShell
                     }
                 }
                 string backup = pkgPath + ".bak-toolbox-uninstall-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
-                File.Copy(pkgPath, backup, true);
+                backup += "-" + Guid.NewGuid().ToString("N");
+                File.Copy(pkgPath, backup, false);
                 string output = root.ToJsonString(WriteOptions);
-                string temp = pkgPath + ".toolbox-tmp";
-                File.WriteAllText(temp, output, new UTF8Encoding(false));
-                using (JsonDocument verify = JsonDocument.Parse(File.ReadAllText(temp, Encoding.UTF8))) { }
-                File.Copy(temp, pkgPath, true);
-                File.Delete(temp);
+                CommitProfile(pkgPath, original, output, link, false);
                 message = "桥接插件已移除，重启 DSH 后生效。";
                 return true;
             }
@@ -182,44 +176,50 @@ namespace WpfShell
 
         private static void RemoveLinkOrDirectory(string path)
         {
-            if (Directory.Exists(path))
+            if (new DirectoryInfo(path).LinkTarget != null)
             {
-                DirectoryInfo info = new DirectoryInfo(path);
-                if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
-                {
-                    RunCommand("cmd.exe", "/c rmdir \"" + path + "\"");
-                }
-                else
-                {
-                    Directory.Delete(path, true);
-                }
+                Directory.Delete(path, false);
+                return;
             }
-            else if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
+            if (Directory.Exists(path) || File.Exists(path))
+                throw new IOException("此处已有普通文件或目录，已保留: " + path);
         }
 
-        private static void CopyDirectory(string source, string target)
+        private static void CommitProfile(string path, string original, string output, string link, bool install)
         {
-            Directory.CreateDirectory(target);
-            foreach (string file in Directory.GetFiles(source))
+            string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
             {
-                string destination = Path.Combine(target, Path.GetFileName(file));
-                if (File.Exists(destination)) { File.SetAttributes(destination, FileAttributes.Normal); File.Delete(destination); }
-                File.Copy(file, destination, true);
-                File.SetAttributes(destination, FileAttributes.Normal);
+                File.WriteAllText(temp, output, new UTF8Encoding(false));
+                using var verify = JsonDocument.Parse(File.ReadAllText(temp));
+                if (File.ReadAllText(path).TrimStart('\uFEFF') != original)
+                    throw new IOException("配置已变化，请重试。");
+                string previous = link + "." + Guid.NewGuid().ToString("N");
+                bool moved = new DirectoryInfo(link).LinkTarget != null;
+                if (moved) Directory.Move(link, previous);
+                else if (Directory.Exists(link) || File.Exists(link))
+                    throw new IOException("此处已有普通文件或目录，已保留: " + link);
+                bool created = false;
+                try
+                {
+                    if (install)
+                    {
+                        RunCommand("cmd.exe", "/c mklink /J \"" + link + "\" \"" + StoreDir + "\"");
+                        created = true;
+                    }
+                    if (File.ReadAllText(path).TrimStart('\uFEFF') != original)
+                        throw new IOException("配置已变化，请重试。");
+                    File.Replace(temp, path, null);
+                }
+                catch
+                {
+                    if (created) RemoveLinkOrDirectory(link);
+                    if (moved) Directory.Move(previous, link);
+                    throw;
+                }
+                if (moved) RemoveLinkOrDirectory(previous);
             }
-            foreach (string dir in Directory.GetDirectories(source))
-                CopyDirectory(dir, Path.Combine(target, Path.GetFileName(dir)));
-        }
-
-        private static void ClearReadOnly(string directory)
-        {
-            foreach (string file in Directory.GetFiles(directory, "*", SearchOption.AllDirectories))
-            {
-                try { File.SetAttributes(file, FileAttributes.Normal); } catch { }
-            }
+            finally { if (File.Exists(temp)) File.Delete(temp); }
         }
 
         private static void RunCommand(string file, string arguments)
@@ -233,7 +233,12 @@ namespace WpfShell
             };
             using (Process process = Process.Start(info))
             {
-                process.WaitForExit(15000);
+                if (!process.WaitForExit(15000))
+                {
+                    process.Kill(true);
+                    throw new TimeoutException("创建桥接目录联接超时。");
+                }
+                if (process.ExitCode != 0) throw new IOException(process.StandardError.ReadToEnd());
             }
         }
     }

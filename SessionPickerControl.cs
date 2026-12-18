@@ -13,7 +13,7 @@ namespace WpfShell
     /// </summary>
     public class WorkspaceSessionPicker : UserControl
     {
-        private static readonly Brush Muted = new SolidColorBrush(Color.FromRgb(107, 114, 128));
+        private static Brush Muted => (Brush)Application.Current.FindResource("MutedBrush");
         private readonly SessionCatalog catalog;
         private readonly ComboBox workspaces;
         private readonly TextBox search;
@@ -88,7 +88,7 @@ namespace WpfShell
             {
                 MinHeight = 220,
                 Background = Brushes.White,
-                BorderBrush = new SolidColorBrush(Color.FromRgb(229, 231, 235)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(196, 220, 239)),
                 BorderThickness = new Thickness(1)
             };
             ScrollViewer.SetVerticalScrollBarVisibility(sessions, ScrollBarVisibility.Auto);
@@ -152,6 +152,8 @@ namespace WpfShell
                 if (list.Count == 0)
                 {
                     sessions.ItemsSource = null;
+                    currentSessions.Clear();
+                    workspaceInfo.Text = "";
                     empty.Text = "没有找到会话工作区：" + catalog.SessionsRoot;
                     loading = false;
                     return;

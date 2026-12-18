@@ -1,9 +1,12 @@
 // Unit harness for the dsh-toolbox-bridge host plugin: stubs the cordis ctx,
 // starts the real HTTP server and exercises send / events / approval lease.
-import { readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { apply } from '../lib/index.js';
 
+import { tmpdir } from 'node:os';
+import http from 'node:http';
+process.env.LOCALAPPDATA = mkdtempSync(join(tmpdir(), 'dsh-bridge-test-'));
 const stateFile = join(process.env.LOCALAPPDATA, 'dsh-toolbox', 'bridge.json');
 const listeners = {};
 const prompts = [];
@@ -90,6 +93,35 @@ const ac2 = new AbortController();
 const aborted = listeners['approval/request'][0]({ ...approvalRequest, signal: ac2.signal }, async () => 'rejected');
 setTimeout(() => ac2.abort(), 50);
 check('abort cancels', (await aborted) === 'cancelled');
+
+let calls = 0;
+try {
+  await listeners['approval/request'][0]({ ...approvalRequest, command: '' }, () => { calls++; throw Error('host'); });
+} catch {}
+check('throwing downstream invoked once', calls === 1);
+
+const concurrent = ['A', 'B'].map(id => listeners['approval/request'][0]({
+  ...approvalRequest, command: 'test-' + id, agent: { session: { id } }
+}, async () => 'delegated'));
+await sleep(20);
+const requests = (await fetch(base + '/events', { headers: h }).then(j)).events
+  .filter(e => e.type === 'approval' && ['A', 'B'].includes(e.sessionId));
+for (const item of requests.reverse()) {
+  await fetch(base + '/approval', { method: 'POST', headers: h,
+    body: JSON.stringify({ id: item.approvalId, outcome: item.sessionId === 'A' ? 'rejected' : 'allowed-once' }) });
+}
+check('concurrent approvals preserve identity', (await Promise.all(concurrent)).join() === 'rejected,allowed-once');
+
+const payload = Buffer.from(JSON.stringify({ sessionId: 'session-test', text: '你🙂' }));
+for (let split = payload.indexOf('你') + 1; split < payload.indexOf('你') + 7; split++) {
+  await new Promise((resolve, reject) => {
+    const req = http.request(base + '/send', { method: 'POST', headers: h }, res => { res.resume(); res.on('end', resolve); });
+    req.on('error', reject);
+    req.write(payload.subarray(0, split));
+    setTimeout(() => req.end(payload.subarray(split)), 10);
+  });
+  check('split UTF-8 ' + split, prompts.at(-1).request.content[0].text === '你🙂');
+}
 
 for (const fn of listeners['dispose'] || []) fn();
 await sleep(100);

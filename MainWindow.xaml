@@ -6,64 +6,80 @@
         Width="1100" Height="680"
         MinWidth="1100" MinHeight="680"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource PageBrush}">
-    <Grid>
+        Foreground="{DynamicResource InkBrush}" FontFamily="Microsoft YaHei UI, Segoe UI"
+        Background="{DynamicResource PageBrush}">
+    <Grid Background="{DynamicResource PageBrush}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="220" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <Border Grid.Column="0" Background="#FAFBFC" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0">
+        <Grid Visibility="{DynamicResource BAVisibility}" Grid.ColumnSpan="2" IsHitTestVisible="False">
+            <Image Source="icons/Scenario_Bg.png" Stretch="UniformToFill"/>
+            <Image x:Name="LightA" Source="icons/UITex_BGPoliLight_1.png" Stretch="UniformToFill" Opacity=".2"/>
+            <Image x:Name="LightB" Source="icons/UITex_BGPoliLight_4.png" Stretch="UniformToFill" Opacity=".5"/>
+        </Grid>
+        <Border Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Margin="12,18,12,12">
-                <StackPanel Orientation="Horizontal" Margin="8,0,0,20">
+            <StackPanel x:Name="Navigation" Margin="12,6,12,5">
+                <StackPanel Orientation="Horizontal" Margin="8,12,0,14" Visibility="{DynamicResource ClassicVisibility}">
                     <Border Width="34" Height="34" CornerRadius="8" ClipToBounds="True" Background="White">
                         <Image Source="app-256.png" Stretch="UniformToFill" />
                     </Border>
                     <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="{DynamicResource BrandTitle}" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource InkBrush}" />
-                        <TextBlock Text="{DynamicResource BrandSubtitle}" FontSize="10" Foreground="{StaticResource MutedBrush}" />
+                        <TextBlock Text="{DynamicResource BrandTitle}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}" />
+                        <TextBlock Text="{DynamicResource BrandSubtitle}" FontSize="10" Foreground="{DynamicResource MutedBrush}" />
                     </StackPanel>
                 </StackPanel>
+                <Image Visibility="{DynamicResource BAVisibility}" Source="icons/brand.png" Height="76" Margin="0,0,0,6" AutomationProperties.Name="{DynamicResource AppTitle}"/>
+                <Button Style="{DynamicResource NavButtonStyle}" Tag="home" Click="Nav_Click">
+                    <StackPanel Orientation="Horizontal"><Image Source="{DynamicResource Icon.overview}" Style="{DynamicResource NavImage}" /><TextBlock VerticalAlignment="Center" Text="{DynamicResource NavHome}" /></StackPanel>
+                </Button>
+                <Button Style="{DynamicResource NavButtonStyle}" Tag="plugin" Click="Nav_Click">
+                    <StackPanel Orientation="Horizontal"><Image Source="{DynamicResource Icon.plugin}" Style="{DynamicResource NavImage}" /><TextBlock VerticalAlignment="Center" Text="{DynamicResource NavPlugin}" /></StackPanel>
+                </Button>
+                <Button Style="{DynamicResource NavButtonStyle}" Tag="safety" Click="Nav_Click">
+                    <StackPanel Orientation="Horizontal"><Image Source="{DynamicResource Icon.safety}" Style="{DynamicResource NavImage}" /><TextBlock VerticalAlignment="Center" Text="{DynamicResource NavSafety}" /></StackPanel>
+                </Button>
+                <Button Style="{DynamicResource NavButtonStyle}" Tag="backup" Click="Nav_Click">
+                    <StackPanel Orientation="Horizontal"><Image Source="{DynamicResource Icon.backup}" Style="{DynamicResource NavImage}" /><TextBlock VerticalAlignment="Center" Text="{DynamicResource NavBackup}" /></StackPanel>
+                </Button>
+                <Button Style="{DynamicResource NavButtonStyle}" Tag="web" Click="Nav_Click">
+                    <StackPanel Orientation="Horizontal"><Image Source="{DynamicResource Icon.web}" Style="{DynamicResource NavImage}" /><TextBlock VerticalAlignment="Center" Text="{DynamicResource NavWeb}" /></StackPanel>
+                </Button>
+                <Button Style="{DynamicResource NavButtonStyle}" Tag="diagnose" Click="Nav_Click">
+                    <StackPanel Orientation="Horizontal"><Image Source="{DynamicResource Icon.diagnose}" Style="{DynamicResource NavImage}" /><TextBlock VerticalAlignment="Center" Text="{DynamicResource NavDiagnose}" /></StackPanel>
+                </Button>
+                <Button Style="{DynamicResource NavButtonStyle}" Tag="log" Click="Nav_Click">
+                    <StackPanel Orientation="Horizontal"><Image Source="{DynamicResource Icon.log}" Style="{DynamicResource NavImage}" /><TextBlock VerticalAlignment="Center" Text="{DynamicResource NavLog}" /></StackPanel>
+                </Button>
+                <Button Style="{DynamicResource NavButtonStyle}" Tag="repair" Click="Nav_Click">
+                    <StackPanel Orientation="Horizontal"><Image Source="{DynamicResource Icon.repair}" Style="{DynamicResource NavImage}" /><TextBlock VerticalAlignment="Center" Text="{DynamicResource NavRepair}" /></StackPanel>
+                </Button>
+                <Button Style="{DynamicResource NavButtonStyle}" Tag="install" Click="Nav_Click">
+                    <StackPanel Orientation="Horizontal"><Image Source="{DynamicResource Icon.install}" Style="{DynamicResource NavImage}" /><TextBlock VerticalAlignment="Center" Text="{DynamicResource NavInstall}" /></StackPanel>
+                </Button>
+                <Button Style="{DynamicResource NavButtonStyle}" Tag="hud" Click="Nav_Click">
+                    <StackPanel Orientation="Horizontal"><Image Source="{DynamicResource Icon.hud}" Style="{DynamicResource NavImage}" /><TextBlock VerticalAlignment="Center" Text="{DynamicResource NavHud}" /></StackPanel>
+                </Button>
 
-                <Button Style="{StaticResource NavButtonStyle}" Tag="home" Click="Nav_Click">
-                    <StackPanel Orientation="Horizontal"><Image Source="icons/overview.png" Width="18" Height="18" Margin="0,0,10,0" /><TextBlock Text="{DynamicResource NavHome}" /></StackPanel>
-                </Button>
-                <Button Style="{StaticResource NavButtonStyle}" Tag="plugin" Click="Nav_Click">
-                    <StackPanel Orientation="Horizontal"><Image Source="icons/plugin.png" Width="18" Height="18" Margin="0,0,10,0" /><TextBlock Text="{DynamicResource NavPlugin}" /></StackPanel>
-                </Button>
-                <Button Style="{StaticResource NavButtonStyle}" Tag="safety" Click="Nav_Click">
-                    <StackPanel Orientation="Horizontal"><Image Source="icons/safety.png" Width="18" Height="18" Margin="0,0,10,0" /><TextBlock Text="{DynamicResource NavSafety}" /></StackPanel>
-                </Button>
-                <Button Style="{StaticResource NavButtonStyle}" Tag="backup" Click="Nav_Click">
-                    <StackPanel Orientation="Horizontal"><Image Source="icons/backup.png" Width="18" Height="18" Margin="0,0,10,0" /><TextBlock Text="{DynamicResource NavBackup}" /></StackPanel>
-                </Button>
-                <Button Style="{StaticResource NavButtonStyle}" Tag="web" Click="Nav_Click">
-                    <StackPanel Orientation="Horizontal"><Image Source="icons/web.png" Width="18" Height="18" Margin="0,0,10,0" /><TextBlock Text="{DynamicResource NavWeb}" /></StackPanel>
-                </Button>
-                <Button Style="{StaticResource NavButtonStyle}" Tag="diagnose" Click="Nav_Click">
-                    <StackPanel Orientation="Horizontal"><Image Source="icons/diagnose.png" Width="18" Height="18" Margin="0,0,10,0" /><TextBlock Text="{DynamicResource NavDiagnose}" /></StackPanel>
-                </Button>
-                <Button Style="{StaticResource NavButtonStyle}" Tag="log" Click="Nav_Click">
-                    <StackPanel Orientation="Horizontal"><Image Source="icons/log.png" Width="18" Height="18" Margin="0,0,10,0" /><TextBlock Text="{DynamicResource NavLog}" /></StackPanel>
-                </Button>
-                <Button Style="{StaticResource NavButtonStyle}" Tag="repair" Click="Nav_Click">
-                    <StackPanel Orientation="Horizontal"><Image Source="icons/repair.png" Width="18" Height="18" Margin="0,0,10,0" /><TextBlock Text="{DynamicResource NavRepair}" /></StackPanel>
-                </Button>
-                <Button Style="{StaticResource NavButtonStyle}" Tag="install" Click="Nav_Click">
-                    <StackPanel Orientation="Horizontal"><Image Source="icons/install.png" Width="18" Height="18" Margin="0,0,10,0" /><TextBlock Text="{DynamicResource NavInstall}" /></StackPanel>
-                </Button>
-                <Button Style="{StaticResource NavButtonStyle}" Tag="hud" Click="Nav_Click">
-                    <StackPanel Orientation="Horizontal"><Image Source="icons/hud.png" Width="18" Height="18" Margin="0,0,10,0" /><TextBlock Text="{DynamicResource NavHud}" /></StackPanel>
-                </Button>
-
-                <Border Height="1" Background="{StaticResource LineBrush}" Margin="6,14,6,10" />
+                <Border Height="1" Background="{DynamicResource LineBrush}" Margin="6,8,6,6" />
                 <CheckBox x:Name="ForceWriteCheck" Content="{DynamicResource ForceWrite}" FontSize="10" Margin="8,0,0,6" Checked="ForceWrite_Changed" Unchecked="ForceWrite_Changed" />
-                <Button Content="{DynamicResource SettingsLabel}" Height="30" Margin="0,0,0,6" Click="Settings_Click" />
-                <Button Content="{DynamicResource ExitLabel}" Height="30" Margin="0,0,0,6" Click="Exit_Click" />
-                <TextBlock Text="{DynamicResource FooterVersion}" FontSize="10" Foreground="{StaticResource MutedBrush}" Margin="10,4" />
-                <TextBlock x:Name="FooterProfile" Text="" FontSize="9" Foreground="{StaticResource MutedBrush}" Margin="10,2,10,0" TextTrimming="CharacterEllipsis" />
-                <TextBlock x:Name="FooterDsh" Text="" FontSize="9" Foreground="{StaticResource MutedBrush}" Margin="10,0,10,0" TextTrimming="CharacterEllipsis" />
+                <Button Height="30" Margin="0,0,0,3" Click="Settings_Click" AutomationProperties.Name="{DynamicResource SettingsLabel}">
+                    <StackPanel Orientation="Horizontal">
+                        <Image Visibility="{DynamicResource BAVisibility}" Source="{DynamicResource Icon.settings}" Width="20" Height="20" Margin="0,0,6,0"/>
+                        <TextBlock VerticalAlignment="Center" Text="{DynamicResource SettingsLabel}"/>
+                    </StackPanel>
+                </Button>
+                <Button Height="30" Margin="0,0,0,3" Click="Exit_Click" AutomationProperties.Name="{DynamicResource ExitLabel}">
+                    <StackPanel Orientation="Horizontal">
+                        <Image Visibility="{DynamicResource BAVisibility}" Source="{DynamicResource Icon.exit}" Width="20" Height="20" Margin="0,0,6,0"/>
+                        <TextBlock VerticalAlignment="Center" Text="{DynamicResource ExitLabel}"/>
+                    </StackPanel>
+                </Button>
+                <TextBlock Text="{DynamicResource FooterVersion}" FontSize="10" Foreground="{DynamicResource MutedBrush}" Margin="10,4" />
+                <TextBlock x:Name="FooterProfile" Text="" FontSize="9" Foreground="{DynamicResource MutedBrush}" Margin="10,2,10,0" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="FooterDsh" Text="" FontSize="9" Foreground="{DynamicResource MutedBrush}" Margin="10,0,10,0" TextTrimming="CharacterEllipsis" />
             </StackPanel>
             </ScrollViewer>
         </Border>
@@ -80,85 +96,145 @@
 
                 <Grid Grid.Row="0">
                     <StackPanel>
-                        <TextBlock Text="{DynamicResource HeaderTitle}" FontSize="26" FontWeight="SemiBold" Foreground="{StaticResource InkBrush}" />
-                        <TextBlock Text="{DynamicResource HeaderSubtitle}" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" />
+                        <Grid HorizontalAlignment="Left">
+                            <Border Visibility="{DynamicResource BAVisibility}" Background="#203956" CornerRadius="3" Margin="4,0" BorderThickness="5,0,0,0" BorderBrush="#72DAFF">
+                                <Border.RenderTransform><SkewTransform AngleX="-10"/></Border.RenderTransform>
+                            </Border>
+                            <TextBlock Margin="16,3,22,3" Text="{DynamicResource HeaderTitle}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource HeadingBrush}" /></Grid>
+                        <TextBlock Text="{DynamicResource HeaderSubtitle}" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" />
                     </StackPanel>
                 </Grid>
 
-                <Grid x:Name="StatsGrid" Grid.Row="1" Margin="0,18,0,14">
+                <Grid x:Name="StatsGrid" Grid.Row="1" Margin="0,14,0,12">
                     <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
-                    <Border Grid.Column="0" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,6,0">
-                        <StackPanel><TextBlock Text="{DynamicResource StatDsh}" FontSize="10" Foreground="{StaticResource MutedBrush}" /><TextBlock x:Name="StatDshValue" Text="—" FontSize="18" FontWeight="SemiBold" Margin="0,3,0,0" /></StackPanel>
+                    <Border Grid.Column="0" Background="White" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,6,0">
+                        <StackPanel><TextBlock Text="{DynamicResource StatDsh}" FontSize="12" Foreground="{DynamicResource MutedBrush}" /><TextBlock x:Name="StatDshValue" Text="—" FontSize="18" FontWeight="SemiBold" Margin="0,3,0,0" /></StackPanel>
                     </Border>
-                    <Border Grid.Column="1" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="10" Padding="12" Margin="3,0,3,0">
-                        <StackPanel><TextBlock Text="{DynamicResource StatBackup}" FontSize="10" Foreground="{StaticResource MutedBrush}" /><TextBlock x:Name="StatBackupValue" Text="—" FontSize="18" FontWeight="SemiBold" Margin="0,3,0,0" /></StackPanel>
+                    <Border Grid.Column="1" Background="White" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="6" Padding="12" Margin="3,0,3,0">
+                        <StackPanel><TextBlock Text="{DynamicResource StatBackup}" FontSize="12" Foreground="{DynamicResource MutedBrush}" /><TextBlock x:Name="StatBackupValue" Text="—" FontSize="18" FontWeight="SemiBold" Margin="0,3,0,0" /></StackPanel>
                     </Border>
-                    <Border Grid.Column="2" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="10" Padding="12" Margin="6,0,0,0">
-                        <StackPanel><TextBlock Text="{DynamicResource StatSafety}" FontSize="10" Foreground="{StaticResource MutedBrush}" /><TextBlock x:Name="StatSafetyValue" Text="—" FontSize="18" FontWeight="SemiBold" Margin="0,3,0,0" /></StackPanel>
+                    <Border Grid.Column="2" Background="White" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="6" Padding="12" Margin="6,0,0,0">
+                        <StackPanel><TextBlock Text="{DynamicResource StatSafety}" FontSize="12" Foreground="{DynamicResource MutedBrush}" /><TextBlock x:Name="StatSafetyValue" Text="—" FontSize="18" FontWeight="SemiBold" Margin="0,3,0,0" /></StackPanel>
                     </Border>
                 </Grid>
 
-                <StackPanel Grid.Row="2">
-                        <TextBlock Text="{DynamicResource Tools}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource InkBrush}" />
-                        <TextBlock Text="{DynamicResource ToolsHint}" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,10" />
-                        <Grid x:Name="ToolsGrid">
-                            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
-
-                            <Button Grid.Row="0" Grid.Column="0" Style="{StaticResource CardButtonStyle}" Tag="plugin" Click="Module_Click" AutomationProperties.Name="{DynamicResource CardPluginTitle}">
-                                <StackPanel><TextBlock Text="{DynamicResource CardPluginTitle}" FontSize="14" FontWeight="SemiBold" /><TextBlock Text="{DynamicResource CardPluginDesc}" FontSize="10" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" /></StackPanel>
+                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <Grid HorizontalAlignment="Left">
+                            <Border Visibility="{DynamicResource BAVisibility}" Background="#203956" CornerRadius="3" Margin="4,0" BorderThickness="5,0,0,0" BorderBrush="#72DAFF">
+                                <Border.RenderTransform><SkewTransform AngleX="-10"/></Border.RenderTransform>
+                            </Border>
+                            <TextBlock Margin="16,3,22,3" Text="{DynamicResource Tools}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource HeadingBrush}" /></Grid>
+                        <TextBlock Text="{DynamicResource ToolsHint}" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,10" />
+                        <UniformGrid Columns="3" Rows="3">
+                            <Button Style="{DynamicResource CardButtonStyle}" Tag="plugin" Click="Module_Click" AutomationProperties.Name="{DynamicResource CardPluginTitle}">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Image Source="{DynamicResource Icon.plugin}" Visibility="{DynamicResource BAVisibility}" Width="26" Height="26" Margin="0,0,8,0"/>
+                                        <TextBlock Text="{DynamicResource CardPluginTitle}" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                    <TextBlock Text="{DynamicResource CardPluginDesc}" FontSize="11" FontWeight="Normal" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" /></StackPanel>
                             </Button>
-                            <Button Grid.Row="0" Grid.Column="1" Style="{StaticResource CardButtonStyle}" Tag="safety" Click="Module_Click">
-                                <StackPanel><TextBlock Text="{DynamicResource CardSafetyTitle}" FontSize="14" FontWeight="SemiBold" /><TextBlock Text="{DynamicResource CardSafetyDesc}" FontSize="10" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" /></StackPanel>
+                            <Button Style="{DynamicResource CardButtonStyle}" Tag="safety" Click="Module_Click">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Image Source="{DynamicResource Icon.safety}" Visibility="{DynamicResource BAVisibility}" Width="26" Height="26" Margin="0,0,8,0"/>
+                                        <TextBlock Text="{DynamicResource CardSafetyTitle}" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                    <TextBlock Text="{DynamicResource CardSafetyDesc}" FontSize="11" FontWeight="Normal" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" /></StackPanel>
                             </Button>
-                            <Button Grid.Row="0" Grid.Column="2" Style="{StaticResource CardButtonStyle}" Tag="backup" Click="Module_Click">
-                                <StackPanel><TextBlock Text="{DynamicResource CardBackupTitle}" FontSize="14" FontWeight="SemiBold" /><TextBlock Text="{DynamicResource CardBackupDesc}" FontSize="10" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" /></StackPanel>
+                            <Button Style="{DynamicResource CardButtonStyle}" Tag="backup" Click="Module_Click">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Image Source="{DynamicResource Icon.backup}" Visibility="{DynamicResource BAVisibility}" Width="26" Height="26" Margin="0,0,8,0"/>
+                                        <TextBlock Text="{DynamicResource CardBackupTitle}" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                    <TextBlock Text="{DynamicResource CardBackupDesc}" FontSize="11" FontWeight="Normal" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" /></StackPanel>
                             </Button>
-                            <Button Grid.Row="1" Grid.Column="0" Style="{StaticResource CardButtonStyle}" Tag="web" Click="Module_Click">
-                                <StackPanel><TextBlock Text="{DynamicResource CardWebTitle}" FontSize="14" FontWeight="SemiBold" /><TextBlock Text="{DynamicResource CardWebDesc}" FontSize="10" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" /></StackPanel>
+                            <Button Style="{DynamicResource CardButtonStyle}" Tag="web" Click="Module_Click">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Image Source="{DynamicResource Icon.web}" Visibility="{DynamicResource BAVisibility}" Width="26" Height="26" Margin="0,0,8,0"/>
+                                        <TextBlock Text="{DynamicResource CardWebTitle}" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                    <TextBlock Text="{DynamicResource CardWebDesc}" FontSize="11" FontWeight="Normal" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" /></StackPanel>
                             </Button>
-                            <Button Grid.Row="1" Grid.Column="1" Style="{StaticResource CardButtonStyle}" Tag="diagnose" Click="Module_Click">
-                                <StackPanel><TextBlock Text="{DynamicResource CardDiagnoseTitle}" FontSize="14" FontWeight="SemiBold" /><TextBlock Text="{DynamicResource CardDiagnoseDesc}" FontSize="10" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" /></StackPanel>
+                            <Button Style="{DynamicResource CardButtonStyle}" Tag="diagnose" Click="Module_Click">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Image Source="{DynamicResource Icon.diagnose}" Visibility="{DynamicResource BAVisibility}" Width="26" Height="26" Margin="0,0,8,0"/>
+                                        <TextBlock Text="{DynamicResource CardDiagnoseTitle}" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                    <TextBlock Text="{DynamicResource CardDiagnoseDesc}" FontSize="11" FontWeight="Normal" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" /></StackPanel>
                             </Button>
-                            <Button Grid.Row="1" Grid.Column="2" Style="{StaticResource CardButtonStyle}" Tag="log" Click="Module_Click">
-                                <StackPanel><TextBlock Text="{DynamicResource CardLogTitle}" FontSize="14" FontWeight="SemiBold" /><TextBlock Text="{DynamicResource CardLogDesc}" FontSize="10" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" /></StackPanel>
+                            <Button Style="{DynamicResource CardButtonStyle}" Tag="log" Click="Module_Click">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Image Source="{DynamicResource Icon.log}" Visibility="{DynamicResource BAVisibility}" Width="26" Height="26" Margin="0,0,8,0"/>
+                                        <TextBlock Text="{DynamicResource CardLogTitle}" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                    <TextBlock Text="{DynamicResource CardLogDesc}" FontSize="11" FontWeight="Normal" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" /></StackPanel>
                             </Button>
-                            <Button Grid.Row="2" Grid.Column="0" Style="{StaticResource CardButtonStyle}" Tag="repair" Click="Module_Click">
-                                <StackPanel><TextBlock Text="{DynamicResource CardRepairTitle}" FontSize="14" FontWeight="SemiBold" /><TextBlock Text="{DynamicResource CardRepairDesc}" FontSize="10" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" /></StackPanel>
+                            <Button Style="{DynamicResource CardButtonStyle}" Tag="repair" Click="Module_Click">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Image Source="{DynamicResource Icon.repair}" Visibility="{DynamicResource BAVisibility}" Width="26" Height="26" Margin="0,0,8,0"/>
+                                        <TextBlock Text="{DynamicResource CardRepairTitle}" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                    <TextBlock Text="{DynamicResource CardRepairDesc}" FontSize="11" FontWeight="Normal" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" /></StackPanel>
                             </Button>
-                            <Button Grid.Row="2" Grid.Column="1" Style="{StaticResource CardButtonStyle}" Tag="install" Click="Module_Click">
-                                <StackPanel><TextBlock Text="{DynamicResource CardInstallTitle}" FontSize="14" FontWeight="SemiBold" /><TextBlock Text="{DynamicResource CardInstallDesc}" FontSize="10" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" /></StackPanel>
+                            <Button Style="{DynamicResource CardButtonStyle}" Tag="install" Click="Module_Click">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Image Source="{DynamicResource Icon.install}" Visibility="{DynamicResource BAVisibility}" Width="26" Height="26" Margin="0,0,8,0"/>
+                                        <TextBlock Text="{DynamicResource CardInstallTitle}" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                    <TextBlock Text="{DynamicResource CardInstallDesc}" FontSize="11" FontWeight="Normal" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" /></StackPanel>
                             </Button>
-                            <Grid Grid.Row="2" Grid.Column="2" Margin="0,0,8,8">
+                            <Grid Margin="0,0,8,8">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <Button Grid.Column="0" Style="{StaticResource CardButtonStyle}" Margin="0" Click="HudCard_Click" ToolTip="打开悬浮窗" AutomationProperties.Name="打开悬浮窗">
-                                    <StackPanel><TextBlock Text="{DynamicResource CardHudTitle}" FontSize="14" FontWeight="SemiBold" /><TextBlock Text="{DynamicResource CardHudDesc}" FontSize="10" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" /></StackPanel>
+                                <Button Grid.Column="0" Style="{DynamicResource CardButtonStyle}" Margin="0" Click="HudCard_Click" ToolTip="打开悬浮窗" AutomationProperties.Name="打开悬浮窗">
+                                    <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Image Source="{DynamicResource Icon.hud}" Visibility="{DynamicResource BAVisibility}" Width="26" Height="26" Margin="0,0,8,0"/>
+                                        <TextBlock Text="{DynamicResource CardHudTitle}" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                    <TextBlock Text="{DynamicResource CardHudDesc}" FontWeight="Normal" FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,7,0,0" /></StackPanel>
                                 </Button>
-                                <Button Grid.Column="1" Style="{StaticResource CardButtonStyle}" Margin="4,0,0,0" Width="46" Padding="0" Tag="hud" Click="Module_Click"
+                                <Button Grid.Column="1" Style="{DynamicResource CardButtonStyle}" Margin="4,0,0,0" Width="52" Padding="0" Tag="hud" Click="Module_Click"
                                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip="悬浮窗设置" AutomationProperties.Name="悬浮窗设置">
                                     <StackPanel HorizontalAlignment="Center">
-                                        <TextBlock Text="⚙" FontSize="19" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" />
-                                        <TextBlock Text="{DynamicResource SettingsLabel}" FontSize="9" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" Margin="0,3,0,0" />
+                                        <Image Source="{DynamicResource Icon.settings}" Width="25" Height="25" Visibility="{DynamicResource BAVisibility}"/>
+                                        <TextBlock Visibility="{DynamicResource ClassicVisibility}" Text="⚙" FontSize="19" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" />
+                                        <TextBlock Text="{DynamicResource SettingsLabel}" FontSize="9" FontWeight="Normal" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" Margin="0,3,0,0" />
                                     </StackPanel>
                                 </Button>
                             </Grid>
-                        </Grid>
+                        </UniformGrid>
                     </StackPanel>
+                </ScrollViewer>
             </Grid>
 
             <Grid x:Name="ModuleView" Margin="24,16,24,16" Visibility="Collapsed">
                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                 <Grid Grid.Row="0" Margin="0,0,0,12">
-                    <Button Content="{DynamicResource Back}" Width="86" Height="32" HorizontalAlignment="Left" Click="Back_Click" />
+                    <Button Style="{DynamicResource ModuleBackStyle}" Content="{DynamicResource Back}" Width="86" Height="32" HorizontalAlignment="Left" Click="Back_Click" />
                     <StackPanel Margin="104,0,0,0">
-                        <TextBlock x:Name="ModuleTitle" Text="" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource InkBrush}" />
-                        <TextBlock x:Name="ModuleDescription" Text="" FontSize="10" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0" />
+                        <Grid HorizontalAlignment="Left">
+                            <Border Visibility="{DynamicResource BAVisibility}" Background="#203956" CornerRadius="3" Margin="4,0" BorderThickness="5,0,0,0" BorderBrush="#72DAFF" RenderTransformOrigin=".5,.5">
+                                <Border.RenderTransform><SkewTransform AngleX="-10"/></Border.RenderTransform>
+                            </Border>
+                            <Image Visibility="{DynamicResource BAVisibility}" x:Name="ModuleIcon" Width="26" Height="26" HorizontalAlignment="Left" Margin="14,0,0,0"/>
+                            <TextBlock Margin="{DynamicResource ModuleTitleInset}" x:Name="ModuleTitle" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource HeadingBrush}"/>
+                            <Border Visibility="{DynamicResource BAVisibility}" Background="#FFD340" Width="32" Height="3" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="46,0,0,-1"/>
+                        </Grid>
+                        <TextBlock x:Name="ModuleDescription" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="{DynamicResource ModuleSubtitleInset}"/>
                     </StackPanel>
                 </Grid>
-                <Border Grid.Row="1" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="10" Padding="12">
+                <Border Grid.Row="1" Background="{DynamicResource ModuleSurface}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="10" Padding="12">
                     <ContentControl x:Name="PageHost" />
                 </Border>
             </Grid>
@@ -168,11 +244,15 @@
                 <Grid Grid.Row="0" Margin="0,0,0,12">
                     <Button Content="{DynamicResource Back}" Width="86" Height="32" HorizontalAlignment="Left" Click="Back_Click" />
                     <StackPanel Margin="104,0,0,0">
-                        <TextBlock Text="{DynamicResource AboutTitle}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource InkBrush}" />
-                        <TextBlock Text="{DynamicResource AboutSubtitle}" FontSize="10" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0" />
+                        <Grid HorizontalAlignment="Left">
+                            <Border Visibility="{DynamicResource BAVisibility}" Background="#203956" CornerRadius="3" Margin="4,0" BorderThickness="5,0,0,0" BorderBrush="#72DAFF">
+                                <Border.RenderTransform><SkewTransform AngleX="-10"/></Border.RenderTransform>
+                            </Border>
+                            <TextBlock Margin="16,3,22,3" Text="{DynamicResource AboutTitle}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource HeadingBrush}" /></Grid>
+                        <TextBlock Text="{DynamicResource AboutSubtitle}" FontSize="10" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" />
                     </StackPanel>
                 </Grid>
-                <Border Grid.Row="1" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="10" Padding="20">
+                <Border Grid.Row="1" Background="White" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="10" Padding="20">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal">
@@ -180,14 +260,14 @@
                                     <Image Source="app-256.png" Stretch="UniformToFill" />
                                 </Border>
                                 <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource AppTitle}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource InkBrush}" />
-                                    <TextBlock Text="{DynamicResource AboutVersion}" FontSize="10" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,0" />
+                                    <TextBlock Text="{DynamicResource AppTitle}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}" />
+                                    <TextBlock Text="{DynamicResource AboutVersion}" FontSize="10" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" />
                                 </StackPanel>
                             </StackPanel>
 
-                            <TextBlock Text="{DynamicResource AboutIntro}" FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,16,0,0" />
+                            <TextBlock Text="{DynamicResource AboutIntro}" FontSize="11" FontWeight="Normal" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,16,0,0" />
 
-                            <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,16,0,12" />
+                            <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,16,0,12" />
                             <TextBlock Text="{DynamicResource AboutLinks}" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,8" />
                             <TextBlock FontSize="11" Margin="0,3">
                                 <Run Text="{DynamicResource ProjectLabel}" />
@@ -202,10 +282,10 @@
                                 <Hyperlink NavigateUri="https://github.com/745403lkh/dsh-toolbox/blob/main/LICENSE" RequestNavigate="Link_RequestNavigate">MIT License</Hyperlink>
                             </TextBlock>
 
-                            <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,16,0,12" />
+                            <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,16,0,12" />
                             <TextBlock Text="{DynamicResource AboutLicenses}" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,8" />
-                            <TextBlock Text="{DynamicResource WpfNotice}" FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" />
-                            <TextBlock Text="{DynamicResource DotnetNotice}" FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                            <TextBlock Text="{DynamicResource WpfNotice}" FontSize="11" FontWeight="Normal" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
+                            <TextBlock Text="{DynamicResource DotnetNotice}" FontSize="11" FontWeight="Normal" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,8,0,0" />
                         </StackPanel>
                     </ScrollViewer>
                 </Border>
@@ -215,10 +295,10 @@
         <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top"
                     Margin="0,14,24,0" Panel.ZIndex="50" IsHitTestVisible="False">
             <Border x:Name="BridgePill" HorizontalAlignment="Right" Padding="10,4" CornerRadius="12"
-                    Background="#F3F4F6" BorderBrush="#D1D5DB" BorderThickness="1">
+                    Background="#EAF4FF" BorderBrush="#D1D5DB" BorderThickness="1">
                 <StackPanel Orientation="Horizontal">
                     <Ellipse x:Name="BridgeDot" Width="8" Height="8" Fill="#9CA3AF" VerticalAlignment="Center" Margin="0,0,6,0" />
-                    <TextBlock x:Name="BridgePillText" Text="桥接插件：检查中" FontSize="11" Foreground="#374151" />
+                    <TextBlock x:Name="BridgePillText" Text="{DynamicResource BridgeChecking}" FontSize="11" Foreground="#374151" />
                 </StackPanel>
             </Border>
             <TextBlock x:Name="BridgeHint" Visibility="Collapsed" HorizontalAlignment="Right" Margin="0,6,2,0"

@@ -1,4 +1,4 @@
-# dsh-toolbox-bridge 1.3.0-beta1
+# dsh-toolbox-bridge 1.3.1
 
 DSH 工具箱（DSH Toolbox）的宿主侧桥接插件。它和工具箱版本号保持一致。
 
@@ -6,9 +6,9 @@ DSH 工具箱（DSH Toolbox）的宿主侧桥接插件。它和工具箱版本�
 - 令牌写到 `%LOCALAPPDATA%\dsh-toolbox\bridge.json`（port / token / version / pid）
 - 监听 `agent/assistant-stream`（文本增量、`end` 帧）和 `approval/request`
 - `POST /send` 调用 `sessionController.prompt` 把一行文字送进指定会话
-- `approval/request` 只在工具箱最近 15 秒内轮询过时才接管；接管后有 12 秒租约，
-  无人应答、请求被取消或工具箱掉线都会 `next()` 交回 DSH 桌面弹窗
-- 版本号与工具箱一致：`1.3.0-beta1`
+- `approval/request` 仅在工具箱最近 15 秒内轮询、通知已启用且有会话 ID、工具名和完整命令时接管；接管后有 12 秒租约，
+  到期无人处理时通过 `next()` 交回 DSH。宿主撤回请求时返回取消。选择“查看并确认”后需核对工作区、会话和完整命令，确认后只允许本次操作。
+- 版本号与工具箱一致：`1.3.1`
 
 ## 安装
 

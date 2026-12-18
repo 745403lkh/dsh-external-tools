@@ -15,7 +15,7 @@ DSH 操作电脑时，主窗口挡着目标软件、缩到最小心显示的文�
 
 - 实时显示当前会话的 assistant 文本流、思考过程、工具调用（名称 + 参数）和结果
 - 顶部「切换会话」按钮复用会话选择器；底部一行输入框，Enter 经桥接插件发到 DSH 当前会话
-- 等待授权时弹 Windows 系统通知（Toast），带「允许 / 拒绝」按钮；约 12 秒没人处理会自动交回 DSH 的桌面弹窗
+- 等待授权时弹 Windows 系统通知（Toast），带「查看并确认 / 拒绝」按钮。允许前需核对工作区、会话和完整命令，缺少命令时由 DSH 处理。此功能需要当前源码配套的桥接插件；约 12 秒没人处理会自动交回 DSH 的桌面弹窗
 - 任务完成时弹 Windows 系统通知（WinRT Toast，带工具箱图标），点击回到 DSH
 - **DSH 里任意对话**的授权请求与完成都会提醒，不限于悬浮窗当前显示的会话
 - 桥接连接是应用级的：只要工具箱进程还在（窗口或托盘后台），关掉悬浮窗也照常弹通知、处理授权；通知开关在左侧「设置」里
@@ -69,7 +69,7 @@ powershell -ExecutionPolicy Bypass -File .\bridge\install.ps1
 | 想回到之前能用的数据 | **备份恢复**：按配置/标准/完整/仓鼠/自定义备份，支持从历史清单恢复；恢复前为配置生成安全副本 |
 | 不知道哪里坏了 | **诊断**：检查 JSON、bundle 列表、依赖、patch、日志、进程；**日志**页可做智能分析 |
 | 会话打不开 / 对话消失 / 顺序错乱 | **修复工具 → 会话打不开 / 对话消失 / 顺序错乱**：按工作区、会话选择，先检查再修复；修正 seq 断号/错位、投递记录和无效的 turn/step，原日志自动留 `.bak-时间` 备份，修复后按 DSH 规则复验；同一页可从任意 `.bak-时间` 备份一键恢复 |
-| 需要给别人排查 | **诊断 → 导出诊断包**：ZIP 包含配置、patch、日志、bundle 列表、进程列表和诊断报告 |
+| 需要给别人排查 | **诊断 → 导出诊断报告**，WPF 版导出文本。旧 WinForms 版导出含配置和日志的 ZIP，分享前请检查敏感信息。 |
 
 ---
 
@@ -86,7 +86,7 @@ powershell -ExecutionPolicy Bypass -File .\bridge\install.ps1
 4. 如果 DSH 起不来，进 **安全模式** 模块，点 **安全模式并启动**；能起来就说明是某个插件的问题，再回 **插件控制** 逐个启用定位。
 5. 需要回滚或换机时，进 **备份恢复**：先选档位估算大小，再开始备份；从历史清单恢复。
 
-> EXE 是本地编译的未签名程序。Windows 首次运行如提示“未知发布者”，选择“更多信息 → 仍要运行”。它不联网、不上传配置，只读写本机 profile。
+> EXE 是本地编译的未签名程序。Windows 首次运行如提示“未知发布者”，选择“更多信息 → 仍要运行”。本地诊断不会上传配置。
 
 ---
 
@@ -97,7 +97,7 @@ powershell -ExecutionPolicy Bypass -File .\bridge\install.ps1
 - **插件控制**：全部 bundle，可筛选、双击切换；显示插件名称（包名在 tooltip），底部可 **查看详情 / 更新插件 / 打开目录**；更新走 npm registry，先备份 package.json；本地 link 和官方内置插件不走 npm 更新。
 - **安全模式**：只保留核心 bundle，判断是不是插件导致 DSH 起不来；也包含 patch 重置和进程操作。
 - **备份恢复**：全量备份五档（配置/标准/完整/仓鼠/自定义），可备份会话、附件、插件数据、工作区和 `link:` 源码；默认目录 `%LOCALAPPDATA%\dsh-external-tools\full-backups`；保留原有 `package.json` 备份与恢复。
-- **一键诊断**：profile/JSON、bundle 列表、依赖、patch、日志、进程；每条带级别和建议，可复制/导出诊断包。
+- **一键诊断**：profile/JSON、bundle 列表、依赖、patch、日志、进程；每条带级别和建议，可复制或导出文本报告。
 - **日志分析**：列出 `hub.log`、`~/.dsh/logs/*.log` 等；查看尾部 500 行；**智能分析**常见报错。
 - **Web 端 DSH**：启动独立的 `web` profile。使用 DSH 自带 CLI 的绝对路径（`DeepSeek Harness.exe + lib/bin.js web --port 0`）启动，不依赖 PATH 或 `DSH_*` 环境变量；web 与 desktop 的插件、设置、会话隔离。
 - **修复工具**：会话日志检查与修复（工作区/会话选择、预览、备份、复验、从 `.bak-时间` 备份恢复）、pnpm 依赖修复、配置/日志/工具目录、切换 profile。
@@ -191,13 +191,19 @@ dshx.cmd where   [--profile <…>]
 4. **DSH 运行中默认拒绝写入**：EXE 和 CLI 都会先检查 `DeepSeek Harness` 进程；需要强制时必须在界面上显式勾选/确认。
 5. **页面接口只接受本机请求**：自定义请求头、回环 Host、同源 Origin；无 CORS；请求体上限 64 KiB。
 6. **不注册 Agent 工具**：启停/安全模式是用户动作，避免模型获得“关掉任意插件”的能力。
-7. **EXE 不联网**：只读写本机文件、启动/结束本机进程；日志分析完全离线。
+7. 日志分析在本机完成。HUD 使用本机回环通信，主动更新插件或安装依赖会访问配置的包仓库。
 
 ---
 
 ## 构建 EXE
 
-`src-exe/build.ps1` 使用 Windows 自带的 .NET Framework 编译器，不需要 .NET SDK、Node 或 DSH：
+Windows x64 主程序使用 .NET 8 SDK。首次构建需还原 NuGet 依赖，发布后只需 `publish/DshExternalTools-WPF.exe`。
+
+```powershell
+dotnet publish WpfFunctional.csproj -c Release -r win-x64 --self-contained true -o publish
+```
+
+以下脚本仅构建旧版 WinForms，不包含 WPF、HUD、全量备份与会话修复。`src-exe/build.ps1` 使用 Windows 自带的 .NET Framework 编译器，不需要 .NET SDK、Node 或 DSH：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\src-exe\build.ps1
@@ -337,7 +343,7 @@ What it can do:
 | A stuck process remains | **Home / Repair → Stop DSH process** |
 | You want to return to previous working data | **Backup and restore**: use Config/Standard/Full/Hamster/Custom tiers and restore from history; configuration gets a safety copy before restore |
 | You do not know what broke | **Diagnosis**: check JSON, bundle list, dependencies, patch, logs, and processes; **Logs** provides smart analysis |
-| You need someone else to investigate | **Diagnosis → Export diagnostic package**: ZIP with config, patch, logs, bundle list, process list, and report |
+| You need someone else to investigate | **Diagnosis → Export report** saves text in WPF. The legacy WinForms ZIP includes configuration and logs. Review sensitive information before sharing. |
 
 ### Quick start
 
@@ -352,7 +358,7 @@ What it can do:
 4. If DSH cannot start, open **Safe mode** and click **Enter safe mode and start**; if it starts, a plugin is the cause. Return to **Plugin control** and re-enable plugins one by one.
 5. To roll back or move to another machine, open **Backup and restore**: estimate a tier, start the backup, then restore from history.
 
-> The EXE is locally built and unsigned. If Windows shows "Unknown publisher" on first launch, choose "More info → Run anyway". It does not access the network or upload configuration; it only reads and writes local profile files.
+> The EXE is locally built and unsigned. If Windows shows "Unknown publisher" on first launch, choose "More info → Run anyway". Local diagnostics do not upload your profile.
 
 ### EXE interface
 
@@ -361,7 +367,7 @@ The UI follows a minimal Windows Settings style: light gray surface, white round
 - **Plugin control**: all bundles, filterable, double-click to toggle; shows display names (package id in the tooltip), with **Details / Update plugin / Open folder** at the bottom. Updates use the npm registry and back up `package.json` first; local links and official built-in bundles do not use npm updates.
 - **Safe mode**: keep only the core bundles to determine whether a plugin prevents DSH from starting; also contains patch reset and process actions.
 - **Backup and restore**: five tiers (Config/Standard/Full/Hamster/Custom) for configuration, sessions, attachments, plugin data, workspaces, and `link:` sources; default folder `%LOCALAPPDATA%\dsh-external-tools\full-backups`; preserves the existing `package.json` backup/restore list.
-- **Quick diagnosis**: profile/JSON, bundle list, dependencies, patch, logs, and processes; every item has a level and suggestion, and the report can be copied or exported as a diagnostic package.
+- **Quick diagnosis**: profile/JSON, bundle list, dependencies, patch, logs, and processes; every item has a level and suggestion, and the report can be copied or exported as text.
 - **Log analysis**: list `hub.log`, `~/.dsh/logs/*.log`, and others; inspect the last 500 lines; **Smart analysis** covers common errors.
 - **Web DSH**: start an isolated `web` profile through the DSH CLI's absolute path (`DeepSeek Harness.exe + lib/bin.js web --port 0`), without relying on PATH or `DSH_*` environment variables. The web profile keeps its plugins, settings, and sessions separate from desktop.
 - **Repair tools**: pnpm dependency repair, config/log/tool folders, and profile switching.
@@ -452,11 +458,17 @@ dshx.cmd where   [--profile <…>]
 4. **Refuse writes while DSH is running**: both the EXE and CLI check for a `DeepSeek Harness` process; force mode requires an explicit UI confirmation.
 5. **Local-only page API**: custom request header, loopback Host, same-origin Origin, no CORS, and a 64 KiB request-body limit.
 6. **No Agent tools**: enabling/disabling plugins and safe mode are user actions, so a model cannot gain the ability to turn off arbitrary plugins.
-7. **The EXE does not access the network**: it only reads/writes local files and starts/stops local processes; log analysis is fully offline.
+7. Log analysis runs locally. The HUD uses loopback HTTP. Plugin updates and dependency installation may contact the configured registry.
 
 ### Build the EXE
 
-`src-exe/build.ps1` uses the .NET Framework compiler bundled with Windows; no .NET SDK, Node, or DSH is required:
+Use the .NET 8 SDK on Windows x64. Restore NuGet dependencies on first build. Distribute `publish/DshExternalTools-WPF.exe`.
+
+```powershell
+dotnet publish WpfFunctional.csproj -c Release -r win-x64 --self-contained true -o publish
+```
+
+The following legacy WinForms build omits WPF, HUD, full backups and session repair. `src-exe/build.ps1` uses the .NET Framework compiler bundled with Windows; no .NET SDK, Node, or DSH is required:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\src-exe\build.ps1

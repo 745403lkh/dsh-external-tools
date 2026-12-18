@@ -27,6 +27,7 @@
     <sys:String x:Key="StatSafety">安全模式</sys:String>
     <sys:String x:Key="Tools">工具</sys:String>
     <sys:String x:Key="ToolsHint">选择模块开始；后续工具会自动加入这里。</sys:String>
+    <sys:String x:Key="BackLabel">返回</sys:String>
     <sys:String x:Key="Back">← 返回</sys:String>
     <sys:String x:Key="CardPluginTitle">插件控制</sys:String>
     <sys:String x:Key="CardPluginDesc">查看所有插件，禁用可疑项；查看详情、npm 更新。</sys:String>
@@ -71,4 +72,5 @@
     <sys:String x:Key="WpfNotice">本项目以 MIT 许可证开源。界面基于 WPF 与 .NET 构建；WPF 和 .NET 由 Microsoft 以 MIT 许可证提供，本项目与 Microsoft 无隶属或官方背书关系。</sys:String>
     <sys:String x:Key="DotnetNotice">自包含单文件包含 .NET 运行时。分发时请一并保留 LICENSE-MIT.txt、dotnet-LICENSE.txt 与 dotnet-ThirdPartyNotices.txt。</sys:String>
     <sys:String x:Key="ForceWrite">DSH 运行时强制写入</sys:String>
+    <sys:String x:Key="BridgeChecking">桥接插件：检查中</sys:String>
 </ResourceDictionary>
