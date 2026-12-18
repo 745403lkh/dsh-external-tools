@@ -123,27 +123,30 @@ namespace WpfShell
             return tag;
         }
 
-        /// <summary>Shows the native approval toast with 允许 / 拒绝 buttons.</summary>
-        public static void ShowApproval(string approvalId, string toolName, string reason, long expiresAt)
+        /// <summary>Shows the native approval toast with 允许 / 拒绝 buttons; sessionName is the conversation title when known.</summary>
+        public static void ShowApproval(string approvalId, string toolName, string reason, long expiresAt, string sessionName = null)
         {
             try
             {
                 Initialize();
-                Log("toast ShowApproval: " + approvalId + " tool=" + toolName);
+                Log("toast ShowApproval: " + approvalId + " tool=" + toolName + " session=" + (sessionName ?? ""));
                 ToastContentBuilder builder = new ToastContentBuilder();
                 builder.AddArgument("action", "open");
                 builder.AddArgument("id", approvalId ?? "");
                 string tool = string.IsNullOrEmpty(toolName) ? "操作" : toolName;
-                builder.AddText("需要授权：" + tool);
                 string detail = reason ?? "";
-                if (detail.Length > 120) detail = detail.Substring(0, 120) + "…";
+                if (detail.Length > 90) detail = detail.Substring(0, 90) + "…";
                 string countdown = "";
                 if (expiresAt > 0)
                 {
                     double remain = (expiresAt - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) / 1000.0;
                     if (remain > 0) countdown = Math.Ceiling(remain).ToString("0") + " 秒内未处理将交回 DSH 窗口";
                 }
-                string second = detail;
+                string name = (sessionName ?? "").Trim();
+                if (name.Length > 30) name = name.Substring(0, 30) + "…";
+                // Line 1: where it needs approval (session title when known). Line 2: what + why + countdown.
+                builder.AddText(string.IsNullOrEmpty(name) ? "需要授权：" + tool : "需要授权 · " + name);
+                string second = string.IsNullOrEmpty(name) ? detail : tool + (detail.Length > 0 ? " · " + detail : "");
                 if (countdown.Length > 0) second = second.Length > 0 ? second + " · " + countdown : countdown;
                 // The toolkit allows only a small number of text lines per toast: keep it at two.
                 if (second.Length > 0) builder.AddText(second);

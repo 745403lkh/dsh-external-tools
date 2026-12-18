@@ -1,5 +1,29 @@
 # 更新日志 / Changelog
 
+## [1.3.1-beta14] - 2026-12-18
+
+完成 / 授权 Toast 加上会话名。
+
+### 中文
+
+**新增**
+- 任务完成 Toast 第一行：`任务完成 · <会话名>`；拿不到标题时回退为 `任务完成`
+- 授权 Toast 第一行：`需要授权 · <会话名>`（最长 30 字），第二行：`<工具名> · <原因> · N 秒内未处理将交回 DSH 窗口`；拿不到标题时保持 `需要授权：<工具名>` 的原样式
+- 会话名按事件里的 `sessionId` 从 DSH 会话目录（`sessions/<工作区>/<sessionId>/session.v4.jsonl.zstd`）用 `SessionRepairService.ReadTitle` 读取（与 HUD 会话列表同一规则：用户改名优先，其次最后标题，再次首条提问）；在后台线程解析，不卡 UI
+
+**说明**
+- 工具箱与桥接插件版本一致：`1.3.1-beta14`（桥接插件无接口改动，仅版本号同步）
+
+### English
+
+**Added**
+- Completion toast first line: `任务完成 · <session title>` (falls back to `任务完成` when the title is unavailable)
+- Approval toast first line: `需要授权 · <session title>` (max 30 chars), second line: `<tool> · <reason> · countdown`; falls back to the previous `需要授权：<tool>` when no title is found
+- The title is read from the DSH sessions folder using the event's `sessionId` and `SessionRepairService.ReadTitle` (same rules as the HUD session list), resolved on a background thread
+
+**Notes**
+- `1.3.1-beta14`, bridge unchanged apart from the version bump
+
 ## [1.3.1-beta13] - 2026-12-18
 
 DSH 里其它对话的授权 / 完成也弹通知。
