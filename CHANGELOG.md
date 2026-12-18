@@ -1,383 +1,77 @@
 # 更新日志 / Changelog
 
-## [1.3.1-beta14] - 2026-12-18
-
-完成 / 授权 Toast 加上会话名。
+## [1.3.1] - 2026-12-18
 
 ### 中文
 
-**新增**
-- 任务完成 Toast 第一行：`任务完成 · <会话名>`；拿不到标题时回退为 `任务完成`
-- 授权 Toast 第一行：`需要授权 · <会话名>`（最长 30 字），第二行：`<工具名> · <原因> · N 秒内未处理将交回 DSH 窗口`；拿不到标题时保持 `需要授权：<工具名>` 的原样式
-- 会话名按事件里的 `sessionId` 从 DSH 会话目录（`sessions/<工作区>/<sessionId>/session.v4.jsonl.zstd`）用 `SessionRepairService.ReadTitle` 读取（与 HUD 会话列表同一规则：用户改名优先，其次最后标题，再次首条提问）；在后台线程解析，不卡 UI
+**界面**
+- 左侧导航新增「悬浮窗 HUD」；总览的「悬浮窗 HUD」卡片拆成两块：左区点击直接打开悬浮窗，右区齿轮进悬浮窗设置
+- 悬浮窗设置集中到该页面：内容详细度、字体颜色、背景颜色、文字深浅、透明背景、透明度、字号、点击穿透、8 个快捷键
+- 左侧「设置」窗口集中：通知开关、语言（跟随系统 / 中文 / English）、关于（版本号 + 打开关于页）；左侧不再单列「语言」「关于」
+- 左侧「设置」下方新增「退出」按钮
 
-**说明**
-- 工具箱与桥接插件版本一致：`1.3.1-beta14`（桥接插件无接口改动，仅版本号同步）
-
-### English
-
-**Added**
-- Completion toast first line: `任务完成 · <session title>` (falls back to `任务完成` when the title is unavailable)
-- Approval toast first line: `需要授权 · <session title>` (max 30 chars), second line: `<tool> · <reason> · countdown`; falls back to the previous `需要授权：<tool>` when no title is found
-- The title is read from the DSH sessions folder using the event's `sessionId` and `SessionRepairService.ReadTitle` (same rules as the HUD session list), resolved on a background thread
-
-**Notes**
-- `1.3.1-beta14`, bridge unchanged apart from the version bump
-
-## [1.3.1-beta13] - 2026-12-18
-
-DSH 里其它对话的授权 / 完成也弹通知。
-
-### 中文
-
-**修复**
-- 桥接插件 `session/event` 监听加 `{ global: true }`：其它对话的 `turn/end`、`tool/call`、`tool/result` 也能收到（按 `sessionId:seq:type` 去重，避免与根作用域重复投递）
-- `BridgeService` 去掉「只认最近流式输出的那个会话」的过滤：任意会话 `turn/end` 且 reason 为 `completed` 都弹任务完成 Toast；授权本来就对任意会话生效
-- 并发跑多个对话时不再漏完成通知
-
-**说明**
-- 工具箱与桥接插件版本一致：`1.3.1-beta13`；桥接插件有改动，需更新 store 并重启 DSH
-
-### English
-
-**Fixed**
-- Bridge `session/event` listener now uses `{ global: true }` so other conversations' `turn/end` / tool events arrive (deduped by `sessionId:seq:type`)
-- `BridgeService` no longer filters completion toasts to the last streaming session: any session's `turn/end` with reason `completed` notifies (approvals were already session-agnostic)
-- Concurrent conversations no longer miss completion notifications
-
-**Notes**
-- `1.3.1-beta13`; the bridge changed — sync the store plugin and restart DSH
-
-## [1.3.1-beta12] - 2026-12-18
-
-桥接连接提升到应用级（悬浮窗关了也能通知/授权）；悬浮窗卡片拆成「打开悬浮窗」+「设置」。
-
-### 中文
-
-**改动**
-- 新增应用级 `BridgeService`：只要工具箱进程还在（主窗口开着或缩在托盘），就一直轮询桥接插件；不再依赖悬浮窗窗口存在
-  - 任务完成 Toast、授权 Toast（允许 / 拒绝）与 `/approval` 回传都由应用级处理；通知开关（`hud.json` 的 `Notify`）为关时不弹 Toast、不接管授权
-  - 悬浮窗只负责显示；关闭悬浮窗不会停掉桥接连接
-  - `HudPrefs` 一保存就同步通知开关到桥接插件
-- 总览的「悬浮窗 HUD」卡片拆成两块：
-  - **左区**（标题/说明）点击 → 直接打开悬浮窗（桥接未运行时照旧提示）
-  - **右区**（齿轮 + 设置）→ 打开悬浮窗设置页
-- 左侧导航「悬浮窗 HUD」仍进入设置页
-
-**说明**
-- 工具箱与桥接插件版本一致：`1.3.1-beta12`（桥接插件无接口变化）
-
-### English
-
-**Changed**
-- New app-level `BridgeService`: polls the bridge whenever the toolbox process runs (window open or in the tray), independent of the HUD window
-  - Completion toasts and approval toasts + `/approval` replies are handled app-wide; the notifications switch in `hud.json` still gates them
-  - Closing the HUD no longer stops the bridge connection; HUD is display-only for these events
-  - Saving `HudPrefs` syncs the notifications switch to the bridge
-- The overview "悬浮窗 HUD" card is split: left area opens the HUD directly, the right gear/设置 button opens the HUD settings page
-- The sidebar "悬浮窗 HUD" nav still opens the settings page
-
-**Notes**
-- `1.3.1-beta12`
-
-## [1.3.1-beta11] - 2026-12-18
-
-修复点了 Toast 的「允许 / 拒绝」没有回传结果。
-
-### 中文
-
-**修复**
-- `notify.log` 显示 Toast 已显示、点击也已到达：`toast activated arg=action=allow;id=…` —— 但参数用**分号**分隔，旧解析只按 `&` 拆分，认不出 `allow`，于是当作普通点击只激活 DSH，没调 `/approval`，12 秒后 delegated
-- `OnToastActivated` 现在同时接受 `&` 和 `;` 分隔符；点击「允许 / 拒绝」会回传 `allowed-once` / `rejected`
-
-**说明**
-- 工具箱与桥接插件版本一致：`1.3.1-beta11`（桥接插件无接口变化）
-
-### English
-
-**Fixed**
-- `notify.log` showed the toast click arrived as `action=allow;id=…` — semicolon separated while the parser split only on `&`, so the allow was not recognised and `/approval` was never called
-- `OnToastActivated` now accepts both `&` and `;`; 允许 / 拒绝 map to allowed-once / rejected
-
-**Notes**
-- `1.3.1-beta11`
-
-## [1.3.1-beta10] - 2026-12-17
-
-修复授权 Toast 不显示：文本行数超过 Toast 上限。
-
-### 中文
-
-**修复**
-- beta9 的 `notify.log` 定位：`ShowApproval` 抛出 `We have reached max lines allowed (4) per toast` —— 授权 Toast 用了 4 条 `AddText`（标题、工具名、原因、倒计时），异常被吞，Toast 没发出去，12 秒后 delegated
-- 把授权 Toast 的文本合并成 2 行：`需要授权：<工具>`，第二行 `原因 · N 秒内未处理将交回 DSH 窗口`
-- 保留 `notify.log` / `bridge.log` 诊断日志
-
-**说明**
-- 工具箱与桥接插件版本一致：`1.3.1-beta10`（桥接插件无接口变化）
-
-### English
-
-**Fixed**
-- `notify.log` showed `ShowApproval` throwing `We have reached max lines allowed (4) per toast`; the approval toast used 4 AddText lines, the exception was swallowed and no toast appeared
-- Merged the approval toast text into 2 lines (`需要授权：<tool>` and `reason · countdown`)
-- Kept the notify.log / bridge.log diagnostics
-
-**Notes**
-- `1.3.1-beta10`
-
-## [1.3.1-beta9] - 2026-12-17
-
-授权 Toast 没显示 —— 加诊断日志定位。
-
-### 中文
-
-**诊断**
-- 实测：桥接插件认领了 `approval` 事件，12 秒无应答后 `approval-ended`（delegated）交回 DSH —— 认领/轮询正常，问题在 HUD 收到事件后的 Toast 显示环节
-- HUD 写 `%LOCALAPPDATA%\dsh-toolbox\notify.log`：收到 approval 事件、notifyEnabled、ShowApproval 调用与异常、Toast 激活参数、初始化
-- 桥接插件写 `%LOCALAPPDATA%\dsh-toolbox\bridge.log`：approval 是否认领、clientAge、通知开关、租约超时/结果
-- 其他无变化
-
-**说明**
-- 工具箱与桥接插件版本一致：`1.3.1-beta9`；需要重启 DSH（桥接插件带日志）
-
-### English
-
-**Diagnostics**
-- Verified the bridge claims the approval event and delegates after 12 s — the gap is the HUD-side toast display
-- HUD writes `notify.log`; bridge writes `bridge.log` (claim decision, clientAge, lease outcome)
-- `1.3.1-beta9`; restart DSH so the bridge with logging is loaded
-
-## [1.3.1-beta8] - 2026-12-16
-
-授权请求也改用 Windows 原生 Toast（带「允许 / 拒绝」按钮）。
-
-### 中文
-
-**改动**
-- 授权请求到来时不再弹自绘的 `ApprovalPopup` 确认条（该类已删除），改发 **Windows 原生 Toast**：
-  - 「需要授权」+ 工具名 + 原因（截断）+ 剩余秒数
-  - 按钮 **「允许」→ allowed-once**、**「拒绝」→ rejected**；Toast 带 tag/group，处理完自动撤下
-  - 点按钮 → `ToastNotificationManagerCompat.OnActivated` → `NativeNotifications.ApprovalChoice` → HUD 调桥接 `/approval` 回传；点正文 → 回到 DSH 窗口
-  - `approval-ended`（含超时 delegated）→ 撤下该 Toast
-- HUD 状态栏显示「需要授权：<工具>（见系统通知）」；超时 12 秒仍自动交回 DSH 桌面弹窗
-- 通知开关 / 桥接逻辑不变
-
-**说明**
-- 工具箱与桥接插件版本一致：`1.3.1-beta8`（桥接插件无接口变化）
-
-### English
-
-**Changed**
-- Approvals now use a native Windows Toast with 允许 / 拒绝 buttons instead of the custom `ApprovalPopup` window (deleted):
-  - "需要授权" + tool name + reason + seconds left; buttons map to allowed-once / rejected; toast has tag/group and is removed on approval-ended
-  - Button clicks arrive via `ToastNotificationManagerCompat.OnActivated` → `NativeNotifications.ApprovalChoice` → HUD posts `/approval`; body click focuses DSH
-  - The 12 s lease fallback to DSH's desktop dialog is unchanged
-
-**Notes**
-- `1.3.1-beta8`
-
-## [1.3.1-beta7] - 2026-12-16
-
-通知改回 Windows 原生（WinRT Toast + 自定义图标）；× 最小化到托盘，新增「退出」按钮。
-
-### 中文
-
-**通知**
-- 任务完成 / 点击穿透提示改用 **Windows 原生 Toast**（`CommunityToolkit.WinUI.Notifications` 7.1.2，WinRT），左侧图标用工具箱自己的 `app-256.png`（`AppLogoOverride`）
-- 点击 Toast 回到 DSH 窗口；删除自制 `ToastWindow`
-- 目标框架改为 `net8.0-windows10.0.19041.0`，新增 NuGet 依赖 `CommunityToolkit.WinUI.Notifications 7.1.2`（MIT）
-- 设置里的文案改回「系统通知」
+**通知（Windows 原生 Toast）**
+- 任务完成和授权请求改用 Windows 原生 Toast（WinRT），左侧图标用工具箱图标
+- 授权 Toast 带「允许 / 拒绝」按钮，显示会话名、工具名、原因和倒计时；点击直接回传 DSH，不再走 DSH 桌面弹窗
+- 通知带上会话名：完成 `任务完成 · <会话名>`，授权 `需要授权 · <会话名>`
+- 桥接连接提升为应用级：只要工具箱进程还在（窗口或托盘后台），关掉悬浮窗也照常弹通知、处理授权
+- 任意对话（包括多个对话同时进行）的授权和完成都会提醒，不再只限当前显示的会话
+- 通知开关为关时不弹 Toast、不接管授权
 
 **托盘与退出**
-- 右上角 × 现在 **最小化到托盘**（`OnClosing` 拦截 → Hide，弹一次气泡提示）；托盘图标菜单：打开主窗口 / 显示·隐藏悬浮窗 / 切换点击穿透 / 退出 DSH 工具箱，双击恢复窗口
-- 左侧「设置」下面新增 **「退出」** 按钮：真正退出程序（`Application.Shutdown`）
-- 托盘图标由主窗口统一管理，HUD 不再另建一个（独立 `--hud` 启动时保留自己的托盘）
+- 右上角 × 改为最小化到托盘，后台继续接收通知；托盘菜单：打开主窗口 / 显示·隐藏悬浮窗 / 切换点击穿透 / 退出，双击托盘恢复
+- 左侧「退出」按钮才是真正退出程序
+
+**壁纸**
+- 总览页任意位置（包括空白处）右键 → 选择壁纸图片… / 移除壁纸
+
+**修复**
+- 授权 Toast 文本行数超限导致不显示
+- Toast 按钮点击参数按分号分隔未识别，点「允许 / 拒绝」无效
+
+**兼容性**
+- 已在 DSH 0.3.0-rc.4 上实测授权（允许 / 拒绝）与通知；「已验证版本」显示更新为 0.3.0-rc.4
 
 **说明**
-- 工具箱与桥接插件版本一致：`1.3.1-beta7`（桥接插件无接口变化）
+- 工具箱与桥接插件版本保持 `1.3.1`
+- 授权提示为 Windows 原生 Toast，不再使用自绘确认条或自制 Toast 窗口
 
 ### English
 
-Notifications back to native Windows WinRT Toasts with the app icon; the close button minimizes to the tray and a real Exit button was added.
+Interface, notifications and tray changes since 1.3.0.
 
-**Notifications**
-- Completion / click-through tips use Windows native Toast (`CommunityToolkit.WinUI.Notifications` 7.1.2, WinRT) with `AppLogoOverride` pointing at the app icon; clicking focuses DSH; custom ToastWindow removed
-- Target framework net8.0-windows10.0.19041.0; new NuGet dependency CommunityToolkit.WinUI.Notifications 7.1.2 (MIT)
+**Interface**
+- New "悬浮窗 HUD" entry in the left navigation; the overview HUD card is split: left area opens the HUD, right gear opens HUD settings
+- HUD settings (detail level, text/background colour, text depth, transparent background, opacity, font size, click-through, 8 hotkeys) live on that page
+- The sidebar "设置" window now holds notifications, language (system / 中文 / English) and about (version + About page)
+- New "退出" button below Settings in the sidebar
+
+**Notifications (native Windows Toast)**
+- Task completion and approval requests use native Windows Toasts (WinRT) with the toolbox icon
+- Approval Toasts have 允许 / 拒绝 buttons and show the conversation name, tool name, reason and countdown; clicks go straight back to DSH instead of its desktop dialog
+- Toasts include the conversation title: `任务完成 · <title>` and `需要授权 · <title>`
+- The bridge connection is app-level: notifications and approvals keep working when the HUD is closed, as long as the toolbox process runs (window or tray)
+- Approvals and completions from any conversation (including concurrent ones) notify, not only the one shown in the HUD
+- When the notifications switch is off, no toasts are shown and approvals are not claimed
 
 **Tray & exit**
-- The × button now minimizes to the tray (OnClosing → Hide, one balloon hint); tray menu: open main window / show-hide HUD / toggle click-through / exit; double-click restores
-- New **退出** button under Settings really exits
-- One shared tray icon owned by the main window (standalone --hud keeps its own)
+- The × button minimizes to the tray and keeps receiving notifications; the tray menu has open main window / show-hide HUD / toggle click-through / exit; double-click restores
+- The new 退出 button really exits
+
+**Wallpaper**
+- Right-click anywhere on the overview page (including empty space) → choose wallpaper / remove wallpaper
+
+**Fixes**
+- Approval toast not showing (too many text lines)
+- Toast button arguments are `;`-separated; 允许 / 拒绝 clicks now work
+
+**Compatibility**
+- Verified on DSH 0.3.0-rc.4 (approvals allow/deny and notifications tested); the verified-version label now reads 0.3.0-rc.4
 
 **Notes**
-- `1.3.1-beta7`
+- Toolbox and bridge plugin stay at `1.3.1`
+- Approvals are native Windows Toasts; the custom popup and custom toast window are gone
 
-## [1.3.1-beta6] - 2026-12-16
-
-回退 beta5 的普通权限；壁纸只保留右键入口，且空白处也能右键。
-
-### 中文
-
-**修复**
-- `app.manifest` 改回 `highestAvailable`（撤销 beta5 的 `asInvoker`）：恢复管理员运行，启动和原有功能正常
-- 删除拖图壁纸功能（`WM_DROPFILES` / 拖放注册 / `drop.log` 诊断）——管理员窗口下 Explorer 拖放会被 Windows 拦截，不再尝试
-- 壁纸只保留右键入口：总览页任意位置（**空白处也可以**）右键 → 菜单「选择壁纸图片…」/「移除壁纸」
-- 之前只有按钮处右键才有菜单：给总览页根 Grid 设了透明背景，空白区域也能命中并继承右键菜单
-
-**说明**
-- 以 1.3.1-beta4 为基础（beta5 的 asInvoker 作废）
-- 工具箱与桥接插件版本一致：`1.3.1-beta6`（桥接插件无接口变化）
-
-### English
-
-**Fixed**
-- `app.manifest` back to `highestAvailable` (reverts beta5's `asInvoker`): admin launch and existing features restored
-- Removed drag-image wallpaper (WM_DROPFILES / registration / drop.log diagnostics) — Explorer drag into elevated windows is blocked by Windows
-- Wallpaper is right-click only: right-click anywhere on the overview page, **including empty space** → 选择壁纸图片… / 移除壁纸
-- The overview root Grid got a transparent background so blank areas receive the inherited context menu
-
-**Notes**
-- Based on 1.3.1-beta4 (beta5's asInvoker is dropped); `1.3.1-beta6`
-
-## [1.3.1-beta5] - 2026-12-16
-
-拖图壁纸：EXE 改为普通权限启动（asInvoker），解决系统拦截拖放。
-
-### 中文
-
-**修复**
-- `drop.log` 显示注册 API 全部成功，但窗口从未收到 `WM_DROPFILES` —— Windows 的 UIPI 在提权窗口上仍拦截了来自普通权限资源管理器的拖放
-- `app.manifest` 的 `requestedExecutionLevel` 从 `highestAvailable` 改为 `asInvoker`：默认以普通权限启动，不再请求 UAC，资源管理器拖图恢复正常
-- 需要管理员权限的操作由对应安装器/工具自行提权（例如重装 DSH 的安装包）
-- 保留 `WM_DROPFILES` 接收、`drop.log` 诊断，以及右键「选择壁纸图片…」兜底
-
-**注意**
-- 如果你手动「以管理员身份运行」exe，拖放可能仍被 UIPI 拦；请用右键「选择壁纸图片…」，或普通方式启动
-
-**说明**
-- 工具箱与桥接插件版本一致：`1.3.1-beta5`（桥接插件无接口变化）
-
-### English
-
-**Fixed**
-- `drop.log` showed every registration call succeeded yet the window never received `WM_DROPFILES` — UIPI still blocks drops into the elevated window
-- `app.manifest` `requestedExecutionLevel` changed from `highestAvailable` to `asInvoker`: the EXE starts normally without UAC, so Explorer drag-drop works
-- Admin-only steps are elevated by their own installers/tools
-- Kept the `WM_DROPFILES` handler, `drop.log` and the right-click "选择壁纸图片…" fallback
-
-**Notes**
-- If you explicitly "Run as administrator", drops may still be blocked — use the right-click picker
-- `1.3.1-beta5`
-
-## [1.3.1-beta4] - 2026-12-16
-
-拖图仍不生效：加诊断与二次注册，并加右键「选择壁纸图片…」兜底。
-
-### 中文
-
-**修复 / 诊断**
-- 拖放注册在 `SourceInitialized` 之外，`Loaded` 后再注册一次（`DragAcceptFiles` + `ChangeWindowMessageFilterEx`），同时补上进程级的 `ChangeWindowMessageFilter`
-- 写入 `%LOCALAPPDATA%\dsh-toolbox\drop.log`：注册时各项 API 返回值、收到 `WM_DROPFILES` 的次数与文件路径、异常信息
-- 主页右键新增 **「选择壁纸图片…」**（文件对话框）——即使拖放被系统策略挡了也能设壁纸
-- 右键菜单提示改为「也可以把图片拖到主页设为壁纸」
-
-**说明**
-- 工具箱与桥接插件版本一致：`1.3.1-beta4`（桥接插件无接口变化）
-
-### English
-
-Drag-drop diagnostics + second registration, plus a right-click "选择壁纸图片…" fallback.
-
-**Changes**
-- Register drop target again on `Loaded` (`DragAcceptFiles` + `ChangeWindowMessageFilterEx`) and also call the process-wide `ChangeWindowMessageFilter`
-- Log to `%LOCALAPPDATA%\dsh-toolbox\drop.log`: API results, `WM_DROPFILES` hits and paths, exceptions
-- Home context menu gains **选择壁纸图片…** (file picker) so wallpaper still works if drop is blocked
-- Hint text updated
-
-**Notes**
-- `1.3.1-beta4`
-
-## [1.3.1-beta3] - 2026-12-16
-
-补回左侧入口；修复管理员窗口收不到拖图。
-
-### 中文
-
-**修复**
-- 左侧**导航列表**新增「悬浮窗 HUD」一项（在「重装 DSH」下方，带 hud 图标），和其他工具一样有侧栏入口；总览「工具」里的卡片保留
-- 左侧「设置」按钮加回（在「强制写入」开关下方；beta1 误删）
-- 拖图壁纸没反应：EXE 以管理员运行（`highestAvailable`），Windows UIPI 会拦截普通权限资源管理器向提权窗口的 OLE 拖放。改用 shell 的 `WM_DROPFILES`（`DragAcceptFiles` + `ChangeWindowMessageFilterEx` 放行 `WM_DROPFILES` / `WM_COPYDATA` / `WM_COPYGLOBALDATA`）+ 窗口消息钩子，拖入图片即可设为壁纸
-
-**说明**
-- 工具箱与桥接插件版本一致：`1.3.1-beta3`（桥接插件无接口变化）
-
-### English
-
-**Fixed**
-- Added the "悬浮窗 HUD" entry to the left navigation list (below 重装 DSH, with hud icon); the tools-grid card stays
-- Added the "设置" button back to the left sidebar (below the force-write switch; accidentally removed in beta1)
-- Drag-image wallpaper did nothing: the EXE runs elevated (`highestAvailable`) so UIPI blocks OLE drag-drop from a normal Explorer. Now uses the shell's `WM_DROPFILES` (`DragAcceptFiles` + `ChangeWindowMessageFilterEx` allows `WM_DROPFILES` / `WM_COPYDATA` / `WM_COPYGLOBALDATA`) with a window message hook
-
-**Notes**
-- `1.3.1-beta3`
-
-## [1.3.1-beta2] - 2026-12-16
-
-把「语言」和「关于」也收进「设置」，左侧栏只留导航和强制写入开关。
-
-### 中文
-
-**改动**
-- 左侧去掉「关于」和「语言」按钮
-- 「设置」窗口新增：**语言**（跟随系统 / 中文 / English，选择后立即切换界面语言）和 **关于**（按钮打开关于页，旁边显示版本号）
-- 设置窗口现在包含：通知、语言、关于
-- 悬浮窗 HUD 页面、壁纸彩蛋等 1.3.1-beta1 的内容不变
-
-**说明**
-- 工具箱与桥接插件版本一致：`1.3.1-beta2`（桥接插件无接口变化）
-
-### English
-
-"Language" and "About" moved into the Settings window; the sidebar keeps only navigation plus the force-write switch.
-
-**Changed**
-- Removed the "关于" and "语言" buttons from the sidebar
-- Settings now has **语言** (system / 中文 / English, applied immediately) and **关于** (opens the About page, shows the version)
-- Settings contains: notifications, language, about; HUD page and wallpaper easter egg unchanged
-
-**Notes**
-- Toolbox and bridge plugin both `1.3.1-beta2`
-
-## [1.3.1-beta1] - 2026-12-16
-
-整理工具箱界面：悬浮窗 HUD 与它的设置搬进总览「工具」；新增拖图设壁纸的小彩蛋。
-
-### 中文
-
-**改动**
-- 左侧去掉「悬浮窗 HUD」按钮；总览「工具」新增一张 **悬浮窗 HUD** 卡片，点进去是悬浮窗页面
-- 「悬浮窗 HUD」页：打开悬浮窗按钮 + 内容详细度、字体颜色、背景颜色、透明背景、文字深浅、透明度、字号、点击穿透、快捷键。**不含桥接状态和通知**
-- 左侧「设置」只保留 **通知** 开关；桥接状态仍在右上角胶囊（未安装时提示照旧）
-- 桥接插件同步版本号 `1.3.1-beta1`（无接口变化）
-
-**小彩蛋**
-- 把图片（png / jpg / bmp / gif / tif）拖到工具箱主页 → 变成主页壁纸（复制到 `%LOCALAPPDATA%\dsh-toolbox\wallpaper.*`，重启保留）
-- 主页右键「移除壁纸」；壁纸带半透明遮罩，标题和卡片仍可读
-
-### English
-
-Toolbox layout cleanup: the HUD and its settings move into the overview "工具" cards; plus a drag-an-image wallpaper easter egg.
-
-**Changed**
-- Removed the "悬浮窗 HUD" button from the sidebar; the overview tools grid now has a **悬浮窗 HUD** card that opens a HUD page
-- HUD page: open button + detail level, text/background colour, transparent background, text depth, opacity, font size, click-through and hotkeys — no bridge status or notifications
-- Sidebar "设置" now only holds the **notifications** switch; bridge status stays in the top-right capsule
-- Bridge plugin bumped to `1.3.1-beta1` (no interface change)
-
-**Easter egg**
-- Drop an image (png / jpg / bmp / gif / tif) on the home page to set it as wallpaper (copied to `%LOCALAPPDATA%\dsh-toolbox\wallpaper.*`, kept across restarts)
-- Right-click the home page → 移除壁纸; a translucent veil keeps text readable
 
 ## [1.3.0] - 2026-12-15
 
