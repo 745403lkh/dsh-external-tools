@@ -13,7 +13,6 @@ namespace WpfShell
         private static BridgeClient client;
         private static bool started;
         private static string pendingApprovalId;
-        private static string activeSessionId;
 
         public static BridgeClient Client
         {
@@ -65,17 +64,13 @@ namespace WpfShell
         {
             try
             {
-                if (ev.Type == "assistant-delta")
-                {
-                    if (!string.IsNullOrEmpty(ev.SessionId)) activeSessionId = ev.SessionId;
-                    return;
-                }
+                if (ev.Type == "assistant-delta") return;
                 bool notify = HudPrefs.Load().Notify;
                 if (ev.Type == "turn-end")
                 {
                     string reason = string.IsNullOrEmpty(ev.Reason) ? "completed" : ev.Reason;
-                    if (reason == "completed" && notify &&
-                        (string.IsNullOrEmpty(activeSessionId) || ev.SessionId == activeSessionId))
+                    // Any conversation in DSH: every completed turn notifies, not only the one streaming into the HUD.
+                    if (reason == "completed" && notify)
                         NativeNotifications.Show("任务完成", "DSH 已处理完这一轮，点击回到 DSH。");
                 }
                 else if (ev.Type == "approval")

@@ -1,5 +1,29 @@
 # 更新日志 / Changelog
 
+## [1.3.1-beta13] - 2026-12-18
+
+DSH 里其它对话的授权 / 完成也弹通知。
+
+### 中文
+
+**修复**
+- 桥接插件 `session/event` 监听加 `{ global: true }`：其它对话的 `turn/end`、`tool/call`、`tool/result` 也能收到（按 `sessionId:seq:type` 去重，避免与根作用域重复投递）
+- `BridgeService` 去掉「只认最近流式输出的那个会话」的过滤：任意会话 `turn/end` 且 reason 为 `completed` 都弹任务完成 Toast；授权本来就对任意会话生效
+- 并发跑多个对话时不再漏完成通知
+
+**说明**
+- 工具箱与桥接插件版本一致：`1.3.1-beta13`；桥接插件有改动，需更新 store 并重启 DSH
+
+### English
+
+**Fixed**
+- Bridge `session/event` listener now uses `{ global: true }` so other conversations' `turn/end` / tool events arrive (deduped by `sessionId:seq:type`)
+- `BridgeService` no longer filters completion toasts to the last streaming session: any session's `turn/end` with reason `completed` notifies (approvals were already session-agnostic)
+- Concurrent conversations no longer miss completion notifications
+
+**Notes**
+- `1.3.1-beta13`; the bridge changed — sync the store plugin and restart DSH
+
 ## [1.3.1-beta12] - 2026-12-18
 
 桥接连接提升到应用级（悬浮窗关了也能通知/授权）；悬浮窗卡片拆成「打开悬浮窗」+「设置」。

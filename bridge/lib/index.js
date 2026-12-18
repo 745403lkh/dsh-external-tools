@@ -25,7 +25,7 @@ import { join } from 'node:path';
 
 export const name = 'dsh-toolbox-bridge';
 export const inject = ['sessionController'];
-export const VERSION = '1.3.1-beta12';
+export const VERSION = '1.3.1-beta13';
 
 const MAX_EVENTS = 400;
 
@@ -134,11 +134,22 @@ export function apply(ctx, config = {}) {
   // Persisted session events give the tool calls / results (and are more reliable
   // than the stream for the "what is it doing" view).
   const MAX_TOOL_RESULT = 1200;
+  // session/event may be delivered from both the global hook and the root hook: drop duplicates by seq.
+  const seenSessionEvents = new Set();
   const sessionListener = (session, event) => {
     try {
       if (!event || typeof event !== 'object') return;
       const sessionId = sessionIdOf(session);
       if (!sessionId) return;
+      if (typeof event.seq === 'number') {
+        const key = `${sessionId}:${event.seq}:${event.type}`;
+        if (seenSessionEvents.has(key)) return;
+        seenSessionEvents.add(key);
+        if (seenSessionEvents.size > 600) {
+          const first = seenSessionEvents.values().next().value;
+          seenSessionEvents.delete(first);
+        }
+      }
       // Skip replayed/seeded history: only events from the last 30 seconds.
       if (typeof event.time === 'number' && Math.abs(Date.now() - event.time) > 30000) return;
       const data = event.data && typeof event.data === 'object' ? event.data : {};
@@ -303,7 +314,8 @@ export function apply(ctx, config = {}) {
     push({ type: 'bridge-error', error: String(error?.message || error) });
   }
   try {
-    detachSession = ctx.on('session/event', sessionListener);
+    // `global: true`: turn/end and tool events from every conversation in DSH, not only the active one.
+    detachSession = ctx.on('session/event', sessionListener, { global: true });
   } catch (error) {
     push({ type: 'bridge-error', error: `session/event: ${String(error?.message || error)}` });
   }
