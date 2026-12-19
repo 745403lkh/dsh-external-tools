@@ -160,6 +160,7 @@ namespace WpfShell
                 BorderThickness = new Thickness(1),
                 CanUserResizeRows = false
             };
+            grid.SetResourceReference(FrameworkElement.StyleProperty, "PluginGridStyle");
             grid.Columns.Add(TextColumn(T("状态", "Status"), "Status", 78, "Status"));
             var nameColumn = TextColumn(T("插件", "Plugin"), "Name", new DataGridLength(1, DataGridLengthUnitType.Star), "PackageName");
             nameColumn.MinWidth = 240;
@@ -364,6 +365,7 @@ namespace WpfShell
                     var cancel = new Button { Content = "取消更新 / Cancel", Margin = new Thickness(16) };
                     var dialog = new Window { Title = "npm · " + selected.Name, Owner = Window.GetWindow(grid),
                         Width = 340, Height = 130, WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = cancel };
+                    Theme.StyleDialog(dialog);
                     cancel.Click += delegate { timeout.Cancel(); };
                     dialog.Closing += (_, e) => { if (!process.HasExited) { e.Cancel = true; timeout.Cancel(); } };
                     Task<string> stdout = process.StandardOutput.ReadToEndAsync();

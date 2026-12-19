@@ -128,7 +128,7 @@ namespace WpfShell
             var heading = new DockPanel { ClipToBounds = true };
             var badge = new Image { Width = 20, Height = 20, Margin = new Thickness(0, 0, 6, 0) };
             badge.SetResourceReference(Image.SourceProperty, "Icon.hud");
-            badge.SetResourceReference(VisibilityProperty, "BAVisibility");
+            badge.SetResourceReference(VisibilityProperty, "IconVisibility");
             heading.Children.Add(badge);
             titleText = new TextBlock
             {

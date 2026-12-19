@@ -8,17 +8,31 @@ namespace WpfShell
     // Shared 32-unit grid. A dark outer stroke stays readable over the selected cyan row.
     internal static class NavigationArt
     {
-        internal static void AddTo(ResourceDictionary palette, bool classic)
+        internal static void AddTo(ResourceDictionary palette, ThemeKind selected)
         {
             foreach (string key in new[] { "overview", "plugin", "safety", "backup", "web", "diagnose",
                 "log", "repair", "install", "hud", "about", "settings", "exit" })
             {
-                ImageSource icon = classic && key != "about" && key != "settings" && key != "exit"
+                if (selected == ThemeKind.MC)
+                {
+                    var sprite = new BitmapImage(new Uri("pack://application:,,,/icons/mc-" + key + ".png"));
+                    sprite.Freeze();
+                    palette["Icon." + key] = palette["TitleIcon." + key] = sprite;
+                    continue;
+                }
+                ImageSource icon = selected == ThemeKind.Classic && key != "about" && key != "settings" && key != "exit"
                     ? new BitmapImage(new Uri("pack://application:,,,/icons/" + key + ".png"))
-                    : Draw(key);
+                    : Draw(key, whale: selected == ThemeKind.Whale);
                 icon.Freeze();
                 palette["Icon." + key] = icon;
-                if (!classic)
+                if (selected == ThemeKind.Whale)
+                {
+                    palette["TitleIcon." + key] = icon;
+                    var active = Draw(key, true, true);
+                    active.Freeze();
+                    palette["Selected." + key] = active;
+                }
+                if (selected == ThemeKind.BA)
                 {
                     var titleIcon = Draw(key, true);
                     titleIcon.Freeze();
@@ -27,13 +41,18 @@ namespace WpfShell
             }
         }
 
-        private static DrawingImage Draw(string key, bool onDark = false)
+        private static DrawingImage Draw(string key, bool onDark = false, bool whale = false)
         {
             var group = new DrawingGroup();
             Brush ink = onDark ? Brushes.White : new SolidColorBrush(Color.FromRgb(30, 63, 95));
             Brush blue = new SolidColorBrush(Color.FromRgb(78, 202, 250));
             Brush gold = new SolidColorBrush(Color.FromRgb(255, 212, 62));
             Brush white = onDark ? new SolidColorBrush(Color.FromRgb(32, 57, 86)) : Brushes.White;
+            if (whale && !onDark)
+            {
+                ink = new SolidColorBrush(Color.FromRgb(45, 102, 232));
+                blue = gold = new SolidColorBrush(Color.FromRgb(185, 217, 255));
+            }
             using var dc = group.Open();
             dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, 32, 32));
             void Shape(string data, Brush fill = null, double width = 2)

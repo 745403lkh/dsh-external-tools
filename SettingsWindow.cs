@@ -31,14 +31,13 @@ namespace WpfShell
 
             StackPanel root = new StackPanel { Margin = new Thickness(22, 18, 22, 18) };
             root.Children.Add(Theme.DialogTitle(L.IsEnglish ? "Settings" : "设置", "settings"));
-            root.Children.Add(new TextBlock
+            root.Children.Add(Hint(new TextBlock
             {
                 Text = (L.IsEnglish ? "Changes are saved locally. Adjust appearance and hotkeys on the Floating HUD page." : "修改后立即生效，保存在本机。悬浮窗的外观、快捷键在总览「悬浮窗 HUD」里设置。"),
                 FontSize = 11,
-                Foreground = new SolidColorBrush(Color.FromRgb(72, 101, 129)),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 4, 0, 16)
-            });
+            }));
 
             root.Children.Add(Label(L.IsEnglish ? "Toolbox theme" : "工具箱主题"));
             var themeBox = new ComboBox
@@ -48,14 +47,14 @@ namespace WpfShell
                 VerticalContentAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 0, 16),
                 ItemsSource = L.IsEnglish
-                    ? new[] { "Blue Archive", "Classic" }
-                    : new[] { "蔚蓝档案（BA）", "原版" },
-                SelectedIndex = Theme.Classic ? 1 : 0
+                    ? new[] { "Blue Archive", "Classic", "Minecraft (MC)", "DeepSeek Whale" }
+                    : new[] { "蔚蓝档案（BA）", "原版", "方块像素（MC）", "蓝鲸娘（DeepSeek）" },
+                SelectedIndex = (int)Theme.Current
             };
             themeBox.SelectionChanged += delegate
             {
                 if (themeBox.SelectedIndex < 0) return;
-                Theme.Apply(themeBox.SelectedIndex == 1);
+                Theme.Apply((ThemeKind)themeBox.SelectedIndex);
                 Resources[typeof(Button)] = FindResource("ActionStyle");
                 ThemeChanged?.Invoke();
                 try { Theme.Save(); }
@@ -77,14 +76,13 @@ namespace WpfShell
             notifyBox.Checked += delegate { SaveFlag(); };
             notifyBox.Unchecked += delegate { SaveFlag(); };
             root.Children.Add(notifyBox);
-            root.Children.Add(new TextBlock
+            root.Children.Add(Hint(new TextBlock
             {
                 Text = (L.IsEnglish ? "When off, DSH handles approval prompts and task notifications are muted." : "关闭后桥接插件不再接管授权请求，DSH 桌面弹窗照常出现，也不弹任务完成通知。"),
                 FontSize = 11,
-                Foreground = new SolidColorBrush(Color.FromRgb(72, 101, 129)),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 16)
-            });
+            }));
 
             root.Children.Add(Label((L.IsEnglish ? "Language" : "语言")));
             languageBox = new ComboBox
@@ -128,14 +126,13 @@ namespace WpfShell
                 if (onAbout != null) onAbout();
             };
             aboutRow.Children.Add(aboutButton);
-            aboutRow.Children.Add(new TextBlock
+            aboutRow.Children.Add(Hint(new TextBlock
             {
                 Text = (L.IsEnglish ? "Version " : "版本 ") + DshExternalTools.Program.DisplayVersion,
                 FontSize = 11,
-                Foreground = new SolidColorBrush(Color.FromRgb(72, 101, 129)),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(12, 0, 0, 0)
-            });
+            }));
             root.Children.Add(aboutRow);
 
             var body = PageFactory.Card(root);
@@ -143,6 +140,12 @@ namespace WpfShell
             body.Margin = new Thickness(12);
             Content = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             loading = false;
+        }
+
+        private static TextBlock Hint(TextBlock hint)
+        {
+            hint.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+            return hint;
         }
 
         private static TextBlock Label(string text)

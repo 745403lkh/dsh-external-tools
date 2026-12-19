@@ -42,7 +42,7 @@ namespace WpfShell
             Resources[typeof(Button)] = FindResource("ActionStyle");
             LightA.BeginAnimation(OpacityProperty, null);
             LightB.BeginAnimation(OpacityProperty, null);
-            if (!Theme.Classic && SystemParameters.ClientAreaAnimation)
+            if (Theme.Current == ThemeKind.BA && SystemParameters.ClientAreaAnimation)
             {
                 void Pulse(UIElement layer, double from, double to)
                 {
@@ -102,10 +102,15 @@ namespace WpfShell
             {
                 if (child is not Button button || button.Tag is not string page) continue;
                 bool active = page == id;
+                if (button.Content is StackPanel row && row.Children[0] is Image icon)
+                {
+                    string prefix = active && Theme.Current == ThemeKind.Whale ? "Selected." : "Icon.";
+                    icon.SetResourceReference(Image.SourceProperty, prefix + (page == "home" ? "overview" : page));
+                }
                 button.FontWeight = active ? FontWeights.Bold : FontWeights.Normal;
                 if (active) button.SetResourceReference(Control.BackgroundProperty, "SelectionBrush");
                 else button.ClearValue(Control.BackgroundProperty);
-                button.SetResourceReference(Control.ForegroundProperty, active ? "AccentInkBrush" : "InkBrush");
+                button.SetResourceReference(Control.ForegroundProperty, active ? "ActiveNavInk" : "NavInk");
             }
         }
 
@@ -243,6 +248,14 @@ namespace WpfShell
                     BridgePill.BorderBrush = new SolidColorBrush(Color.FromRgb(209, 213, 219));
                     BridgePillText.Foreground = new SolidColorBrush(Color.FromRgb(55, 65, 81));
                     BridgePillText.Text = L.IsEnglish ? "Bridge: not installed" : "桥接插件：未安装";
+                }
+                if (Theme.Current == ThemeKind.MC)
+                {
+                    BridgePill.SetResourceReference(Border.BackgroundProperty, "BridgeSurface");
+                    BridgePill.SetResourceReference(Border.BorderBrushProperty, "LineBrush");
+                    BridgePillText.SetResourceReference(TextBlock.ForegroundProperty, "InkBrush");
+                    if (state == BridgeState.Running)
+                        BridgeDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "AccentBrush");
                 }
                 BridgeHint.Text = L.IsEnglish ? "Install dsh-toolbox-bridge in DSH" : "在 DSH 插件安装中搜索 dsh-toolbox-bridge";
                 BridgeHint.Visibility = state == BridgeState.NotInstalled ? Visibility.Visible : Visibility.Collapsed;

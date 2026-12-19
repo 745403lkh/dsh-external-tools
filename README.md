@@ -1,13 +1,13 @@
 # dsh-toolbox：DSH 工具箱 / DSH Toolbox
 
-**当前版本：1.3.1（DSH 工具箱 + 悬浮窗 HUD）**
+**当前版本：1.3.2（DSH 工具箱 + 悬浮窗 HUD）**
 1.3.0 更名 **DSH 工具箱 / DSH Toolbox**，新增半透明置顶的悬浮窗 HUD 和桥接插件：实时显示当前会话的 assistant 文本流、一行输入直接发到 DSH、等待授权与任务完成时提示；1.2.0 的会话日志修复、从备份恢复、全量备份与 DSH 0.3.0 适配全部保留。
 
 DSH 的**独立急救/调试台**。单个便携 EXE，不加载 DSH、Node 或 Electron；DSH 崩溃、卡死、插件导致启动失败时，用它诊断配置和日志、进入安全模式、恢复备份、结束卡死进程、修依赖。
 
 **独立运行，不依赖 DSH 插件。** 双击即可运行，可独立分发。
 
-[下载最新版](https://github.com/745403lkh/dsh-toolbox/releases/latest) · [更新日志](CHANGELOG.md) · [1.3.1 发布说明](docs/RELEASE-1.3.1.md) · [English](#english) · [MIT](LICENSE)
+[下载最新版](https://github.com/745403lkh/dsh-toolbox/releases/latest) · [更新日志](CHANGELOG.md) · [1.3.2 发布说明](docs/RELEASE-1.3.2.md) · [English](#english) · [MIT](LICENSE)
 
 ## 悬浮窗 HUD（1.3.0）
 
@@ -24,10 +24,10 @@ DSH 操作电脑时，主窗口挡着目标软件、缩到最小心显示的文�
 - 总览页（空白处或卡片上）右键 →「选择壁纸图片…」设置主页壁纸，右键可「移除壁纸」
 - 右上角 × 最小化到托盘（后台继续接收通知）；左侧「设置」下面的「退出」才真正退出
 
-使用前需安装桥接插件（与工具箱版本号一致，同为 `1.3.1`）：
+使用前需安装桥接插件（与工具箱版本号一致，同为 `1.3.2`）：
 
-**方式一（推荐）**：在 DSH 的「插件 → 安装」里输入 `dsh-toolbox-bridge` 即可安装
-（npm 包 `dsh-toolbox-bridge@1.3.1`）。安装后重启 DSH。
+**方式一（在线）**：在 DSH 的「插件 → 安装」里输入 `dsh-toolbox-bridge` 即可安装
+。若在线版本尚未同步，请使用本次发布的桥接包或离线安装。安装后重启 DSH。
 
 **方式二（离线）**：
 
@@ -92,7 +92,7 @@ powershell -ExecutionPolicy Bypass -File .\bridge\install.ps1
 
 ## EXE 界面
 
-界面走 Windows 设置风格的极简视觉：浅灰底、白色圆角卡片、细边框、线性图标，只保留一个蓝色强调色。首页是模块卡片网格，点卡片进入独立模块；每个模块顶部有 **← 返回**。
+在 **设置 → 工具箱主题** 中选择蔚蓝档案（BA）、原版、方块像素（MC）或蓝鲸娘（DeepSeek）。选择会在本机保存。MC 主题使用深木纹侧栏、浅石材卡片和低饱和像素图标，所有贴图都内嵌在单文件 EXE 中。首页是模块卡片网格，点卡片进入独立模块；每个模块顶部有 **← 返回**。
 
 - **插件控制**：全部 bundle，可筛选、双击切换；显示插件名称（包名在 tooltip），底部可 **查看详情 / 更新插件 / 打开目录**；更新走 npm registry，先备份 package.json；本地 link 和官方内置插件不走 npm 更新。
 - **安全模式**：只保留核心 bundle，判断是不是插件导致 DSH 起不来；也包含 patch 重置和进程操作。

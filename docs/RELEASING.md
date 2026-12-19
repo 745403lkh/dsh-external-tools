@@ -7,7 +7,7 @@
 ```
 releases/
   1.1.0/                dsh-external-tools-1.1.0.exe
-  1.3.1/          dsh-toolbox-1.3.1.exe
+  1.3.2/          dsh-toolbox-1.3.2.exe
 ```
 
 `releases/` 已写进 `.gitignore`，不进入 git 历史；git 只跟踪源码和文档。
@@ -22,13 +22,13 @@ releases/
    - `Strings.zh.xaml` / `Strings.en.xaml`：标题、页脚、关于页版本
    - `README.md`、`CHANGELOG.md`、`docs/RELEASE-<version>.md`
 
-2. 构建 WPF 单文件（示例版本 `1.3.1`）：
+2. 构建 WPF 单文件（示例版本 `1.3.2`）：
 
    ```powershell
    dotnet publish WpfFunctional.csproj -c Release -r win-x64 --self-contained true `
      -p:Platform=x64 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-     -p:DebugType=None -p:Version=1.3.1 -p:FileVersion=1.3.1.0 -p:AssemblyVersion=1.3.1.0 `
-     -o releases\1.3.1
+     -p:DebugType=None -p:Version=1.3.2 -p:FileVersion=1.3.2.0 -p:AssemblyVersion=1.3.2.0 `
+     -o releases\1.3.2
    ```
 
 3. 整理 `releases\<version>\`：
@@ -45,13 +45,13 @@ releases/
    - 退出 DSH 后修复一次真实会话，确认 DSH 能重新打开
 
 5. 发布物：
-   - GitHub Release 只上传单个 EXE，命名 `dsh-external-tools-<version>.exe`
+   - GitHub Release 上传单文件 `dsh-toolbox-<version>.exe` 和配套 `dsh-toolbox-bridge-<version>.tgz`
    - 同时保留 `LICENSE-MIT.txt`、`dotnet-LICENSE.txt`、`dotnet-ThirdPartyNotices.txt`
    - 预发布包只做本地测试，不上传 GitHub / npm
 
 6. GitHub Release（仅稳定版）：
-   - tag：`v1.3.1`（与版本号一致）
-   - 说明使用 `docs/RELEASE-1.3.1.md`，保留中文 / English 两段
+   - tag：`v1.3.2`（与版本号一致）
+   - 说明使用 `docs/RELEASE-1.3.2.md`，保留中文 / English 两段
 
 7. 不提交：
    - `bin/`、`obj/`、`publish*/`、`releases/`、`_local/`、临时截图、npm 缓存

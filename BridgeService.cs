@@ -169,6 +169,7 @@ namespace WpfShell
                 Text = "工作区 / 会话：" + source + "\n会话 ID：" + request.SessionId + "\n工具：" +
                     request.ToolName + "\n完整操作：\n" + request.Command + "\n\n说明：" + request.Reason
             });
+            Theme.StyleDialog(dialog);
             dialog.Content = body;
             var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
             timer.Tick += delegate {
